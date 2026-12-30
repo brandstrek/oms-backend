@@ -1,0 +1,48 @@
+# Local development only. All values here are throwaway.
+x-app: &app
+  build: { context: ., dockerfile: docker/Dockerfile }
+  environment: &env
+    DJANGO_SETTINGS_MODULE: config.settings.development
+    DEV_POSTGRES: postgresql://oms:oms@postgres:5432
+    REDIS_URL: redis://redis:6379/0
+    MEDIA_ROOT: /app/var/media
+  volumes: ["media:/app/var/media"]
+
+services:
+  postgres:
+    image: postgres:18
+    environment: { POSTGRES_USER: oms, POSTGRES_PASSWORD: oms, POSTGRES_DB: oms_control }
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "oms"], interval: 5s, retries: 12 }
+  redis:
+    image: redis:8
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 12 }
+  setup:
+    <<: *app
+    command: sh -c "python manage.py create_databases && python manage.py migrate_all"
+    depends_on:
+      postgres: { condition: service_healthy }
+  web:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+  worker:
+    <<: *app
+    command: celery -A config worker --loglevel=info --concurrency=2
+    healthcheck: { disable: true }
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+  beat:
+    <<: *app
+    command: celery -A config beat --loglevel=info --schedule=/tmp/beat
+    healthcheck: { disable: true }
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  postgres:
+  media:

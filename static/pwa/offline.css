@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; }
+body {
+  display: grid; place-items: center; min-height: 100dvh; margin: 0; padding: 24px;
+  box-sizing: border-box; background: #eef2f8; color: #14171f; text-align: center;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+h1 { margin: 0; font-size: 24px; font-weight: 600; }
+a {
+  display: inline-block; padding: 10px 20px; border-radius: 999px; background: #1d63ed;
+  color: #fff; text-decoration: none;
+}
+@media (prefers-color-scheme: dark) { body { background: #10131b; color: #f2f4f8; } }

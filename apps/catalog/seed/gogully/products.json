@@ -1,0 +1,149 @@
+[
+  {
+    "slug": "messenger",
+    "old": "classic-black-messenger-laptop-bag",
+    "name": "Laptop Messenger",
+    "color": "Charcoal Black",
+    "originalPrice": 1500,
+    "price": 990,
+    "description": "Carry your essentials in style with this Versatile unisex Black Laptop Messenger Bag! Designed for Work, Travel, and Daily use.\n\nThis Messenger Bag combines Fashion and Functionality effortlessly. It’s spacious interior accommodates Laptop, Tablet, Notebooks, and More. While the Durable Straps ensure comfortable carrying.",
+    "images": [
+      "/gogully/bag-0-0.jpg",
+      "/gogully/bag-0-1.jpg",
+      "/gogully/bag-0-2.jpg",
+      "/gogully/bag-0-3.jpg",
+      "/gogully/bag-0-4.jpg",
+      "/gogully/bag-0-5.jpg",
+      "/gogully/bag-0-6.jpg",
+      "/gogully/bag-0-7.png"
+    ]
+  },
+  {
+    "slug": "mini",
+    "old": "gogully-mini-canvas-bag",
+    "name": "Mini Canvas",
+    "color": "Charcoal Black",
+    "originalPrice": 999,
+    "price": 890,
+    "description": "Carry your essentials in style with this Versatile unisex Charcoal Black Mini Canvas Bag! Designed for Work, Travel, and Daily use.\n\nThis Canvas Bag combines Fashion and Functionality effortlessly.\nThe spacious interior accommodates Books, Accessories, and More.\nThe Durable Straps ensure comfortable carrying.",
+    "images": [
+      "/gogully/bag-1-0.jpeg",
+      "/gogully/bag-1-1.jpeg",
+      "/gogully/bag-1-2.jpeg",
+      "/gogully/bag-1-3.png",
+      "/gogully/bag-1-4.png",
+      "/gogully/bag-1-5.png",
+      "/gogully/bag-1-6.png"
+    ]
+  },
+  {
+    "slug": "messenger-brown",
+    "old": "classic-brown-messenger-laptop-bag",
+    "name": "Laptop Messenger",
+    "color": "Muddy Brown",
+    "originalPrice": 1500,
+    "price": 1090,
+    "description": "Carry your essentials in style with this Versatile unisex Brown Laptop Messenger Bag! Designed for Work, Travel, and Daily use.\n\nThis Messenger Bag combines Fashion and Functionality effortlessly. It’s spacious interior accommodates Laptop, Tablet, Notebooks, and More. While the Durable Straps ensure comfortable carrying.",
+    "images": [
+      "/gogully/bag-2-0.jpg",
+      "/gogully/bag-2-1.jpg",
+      "/gogully/bag-2-2.jpg",
+      "/gogully/bag-2-3.jpg",
+      "/gogully/bag-2-4.jpg",
+      "/gogully/bag-2-5.jpg",
+      "/gogully/bag-2-6.png"
+    ]
+  },
+  {
+    "slug": "messenger-beige",
+    "old": "classic-beige-messenger-laptop-bag",
+    "name": "Laptop Messenger",
+    "color": "Sand Beige",
+    "originalPrice": 1500,
+    "price": 1090,
+    "description": "Carry your essentials in style with this Versatile unisex Beige Laptop Messenger Bag! Designed for Work, Travel, and Daily use.\n\nThis Messenger Bag combines Fashion and Functionality effortlessly. It’s spacious interior accommodates Laptop, Tablet, Notebooks, and More. While the Durable Straps ensure comfortable carrying.",
+    "images": [
+      "/gogully/bag-3-0.jpg",
+      "/gogully/bag-3-1.jpg",
+      "/gogully/bag-3-2.jpg",
+      "/gogully/bag-3-3.jpg",
+      "/gogully/bag-3-4.jpg",
+      "/gogully/bag-3-5.jpg",
+      "/gogully/bag-3-6.png"
+    ]
+  },
+  {
+    "slug": "laptop-tote",
+    "old": "charcoal-black-laptop-tote-bag",
+    "name": "Laptop Tote",
+    "color": "Charcoal Black",
+    "originalPrice": 1699,
+    "price": 1140,
+    "description": "Carry your essentials in style with this Versatile unisex CHARCOAL BLACK LAPTOP TOTE BAG! Designed for Work, Travel, and Daily use.\n\nThis tote Bag combines Fashion and Functionality effortlessly. It’s spacious interior accommodates Laptop, Tablet, Notebooks, and More. While the Durable Straps ensure comfortable carrying.",
+    "images": [
+      "/gogully/bag-4-0.jpg",
+      "/gogully/bag-4-1.jpg",
+      "/gogully/bag-4-2.jpg",
+      "/gogully/bag-4-3.jpg",
+      "/gogully/bag-4-4.jpg",
+      "/gogully/bag-4-5.jpg",
+      "/gogully/bag-4-6.jpg",
+      "/gogully/bag-4-7.jpg"
+    ]
+  },
+  {
+    "slug": "tote",
+    "old": "classic-black-unisex-tote-bag",
+    "name": "Tote",
+    "color": "Charcoal Black",
+    "originalPrice": 950,
+    "price": 590,
+    "description": "Elevate your daily carry with our Stylish Black Unisex Tote Bag, the perfect blend of Style, Durability, and Functionality.\n\nDesigned for everyone, this tote bag is crafted from high-quality material to withstand everyday use while keeping you fashionable.",
+    "images": [
+      "/gogully/bag-5-0.jpg",
+      "/gogully/bag-5-1.jpg",
+      "/gogully/bag-5-2.jpg",
+      "/gogully/bag-5-3.jpg",
+      "/gogully/bag-5-4.jpg",
+      "/gogully/bag-5-5.jpg",
+      "/gogully/bag-5-6.jpg",
+      "/gogully/bag-5-7.png"
+    ]
+  },
+  {
+    "slug": "tote-brown",
+    "old": "classic-brown-unisex-tote-bag",
+    "name": "Tote",
+    "color": "Muddy Brown",
+    "originalPrice": 850,
+    "price": 110,
+    "description": "Elevate your daily carry with our Stylish Brown Unisex Tote Bag, the perfect blend of Style, Durability, and Functionality.\n\nDesigned for everyone, this tote bag is crafted from high-quality material to withstand everyday use while keeping you fashionable.",
+    "images": [
+      "/gogully/bag-6-0.jpg",
+      "/gogully/bag-6-1.jpg",
+      "/gogully/bag-6-2.jpg",
+      "/gogully/bag-6-3.jpg",
+      "/gogully/bag-6-4.jpg",
+      "/gogully/bag-6-5.jpg",
+      "/gogully/bag-6-6.png"
+    ]
+  },
+  {
+    "slug": "tote-beige",
+    "old": "classic-beige-unisex-tote-bag",
+    "name": "Tote",
+    "color": "Sand Beige",
+    "originalPrice": 860,
+    "price": 750,
+    "description": "Elevate your daily carry with our Stylish Beige Unisex Tote Bag, the perfect blend of Style, Durability, and Functionality.\n\nDesigned for everyone, this tote bag is crafted from high-quality material to withstand everyday use while keeping you fashionable.",
+    "images": [
+      "/gogully/bag-7-0.jpg",
+      "/gogully/bag-7-1.jpg",
+      "/gogully/bag-7-2.jpg",
+      "/gogully/bag-7-3.jpg",
+      "/gogully/bag-7-4.jpg",
+      "/gogully/bag-7-5.jpg",
+      "/gogully/bag-7-6.png"
+    ]
+  }
+]

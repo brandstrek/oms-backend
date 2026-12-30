@@ -1,0 +1,332 @@
+openapi: 3.0.3
+info:
+  title: Business OMS storefront API
+  version: 1.0.0
+paths:
+  /api/v1/orders:
+    post:
+      operationId: orders_create
+      description: Version 1. It uses the same rules as the legacy endpoints, with
+        resource URLs.
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseIn'
+        required: true
+      security:
+      - channelKey: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPayment'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/v1/orders/{order_id}:
+    get:
+      operationId: orders_retrieve
+      description: Version 1. It uses the same rules as the legacy endpoints, with
+        resource URLs.
+      parameters:
+      - in: path
+        name: order_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - channelKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+        '404':
+          description: No response body
+  /api/v1/products:
+    get:
+      operationId: products_list
+      description: Version 1. It uses the same rules as the legacy endpoints, with
+        resource URLs.
+      tags:
+      - products
+      security:
+      - channelKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductOut'
+          description: ''
+  /api/v1/quotes:
+    post:
+      operationId: quotes_create
+      description: Version 1. It uses the same rules as the legacy endpoints, with
+        resource URLs.
+      tags:
+      - quotes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartIn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CartIn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CartIn'
+        required: true
+      security:
+      - channelKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteOut'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+components:
+  schemas:
+    AddressIn:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        street:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        pin:
+          type: string
+        notes:
+          type: string
+        whatsapp:
+          type: boolean
+      required:
+      - city
+      - email
+      - name
+      - notes
+      - phone
+      - pin
+      - state
+      - street
+    CartIn:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemIn'
+        coupon:
+          type: string
+          maxLength: 32
+        partial:
+          type: boolean
+          description: True collects a ₹100 advance. The balance is COD
+      required:
+      - coupon
+      - items
+      - partial
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+      - error
+    ItemIn:
+      type: object
+      properties:
+        slug:
+          type: string
+          maxLength: 60
+        quantity:
+          type: integer
+          maximum: 99
+          minimum: 1
+      required:
+      - quantity
+      - slug
+    OrderPayment:
+      type: object
+      properties:
+        id:
+          type: string
+        paid:
+          type: boolean
+        expired:
+          type: boolean
+          description: Order again with a new request ID
+        provider:
+          type: string
+          description: Payment ID for the payment window
+        key:
+          type: string
+          description: Public key for the payment window
+        amount:
+          type: integer
+          description: Paise to pay now
+      required:
+      - id
+    ProductOut:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        color:
+          type: string
+        price:
+          type: integer
+        originalPrice:
+          type: integer
+        description:
+          type: string
+        features:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        stock:
+          type: integer
+        revision:
+          type: integer
+      required:
+      - color
+      - description
+      - features
+      - images
+      - name
+      - originalPrice
+      - price
+      - revision
+      - slug
+      - stock
+    PurchaseIn:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemIn'
+        coupon:
+          type: string
+          maxLength: 32
+        partial:
+          type: boolean
+          description: True collects a ₹100 advance. The balance is COD
+        request:
+          type: string
+          format: uuid
+          description: Idempotency key. Repeat it to get the same order
+        expected:
+          type: integer
+          description: Total shown to the shopper, in whole rupees
+        draft:
+          type: string
+          format: uuid
+        address:
+          $ref: '#/components/schemas/AddressIn'
+      required:
+      - address
+      - coupon
+      - expected
+      - items
+      - partial
+      - request
+    QuoteOut:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotedItem'
+        coupon:
+          type: string
+        total:
+          type: integer
+        discount:
+          type: integer
+        due:
+          type: integer
+      required:
+      - coupon
+      - discount
+      - due
+      - items
+      - total
+    QuotedItem:
+      type: object
+      properties:
+        slug:
+          type: string
+          maxLength: 60
+        quantity:
+          type: integer
+          maximum: 99
+          minimum: 1
+        price:
+          type: integer
+        title:
+          type: string
+      required:
+      - price
+      - quantity
+      - slug
+      - title
+  securitySchemes:
+    channelKey:
+      type: http
+      scheme: bearer
+      description: The channel key of one brand

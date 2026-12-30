@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+staticfiles/
+static/app/
+var/
+backups/
+.env
+.env.*
+!.env.example
