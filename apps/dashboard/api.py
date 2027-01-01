@@ -308,6 +308,8 @@ def order(request, order_id):
         o.replacement_for.reference, "tomorrow": timezone.localdate() + timedelta(days=1),
     }  # fmt: skip
     data["invoice_ready"] = invoice_ready(o)
+    problem = shipments.problems().filter(shipment__order=o).last()
+    data["problem"] = problem.status if problem else ""
     if request.actor.owner:
         data["other_cost"] = o.other_cost
     if request.actor.dispatch and o.fulfilment == Order.Fulfilment.PACKING:

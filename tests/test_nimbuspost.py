@@ -11,14 +11,17 @@ from django.utils import timezone
 
 from apps.integrations import nimbuspost
 from apps.integrations.couriers import Scan, courier_provider, partner
+from apps.notifications.alerts import alerts
+from apps.notifications.models import Message
 from apps.orders import services as orders
 from apps.shipments import services as shipments
 from apps.shipments.models import TrackingEvent
+from apps.shipments.services import problems
 from core.errors import OmsError
 from core.tasks import JOBS
 from core.tenancy import use_brand
 
-from .conftest import OWNER, ROOT, act, fresh, place
+from .conftest import OWNER, ROOT, STAFF, act, fresh, place, stock
 
 pytestmark = pytest.mark.django_db(databases="__all__")
 KEYS = {"key": "npk_1", "secret": "s3cret", "warehouse": "", "live": True}
@@ -258,3 +261,39 @@ def test_bulk_keeps_paid_bookings(gogully, courier, monkeypatch):
 def test_service_names_belong_to_a_company():
     assert partner("Blue Dart Air 1KG") == partner("BlueDart Surface") == "Blue Dart"
     assert partner("Unknown Express") == "Other"
+
+
+def test_lost_parcel_raises_an_alert_until_it_is_closed(gogully, courier):
+    o = packed()
+    book(o, "Delhivery")
+    awb = fresh(o).shipment.awb
+    before = stock()
+    courier.scans = [Scan(awb, "lost")]
+    JOBS["sync_tracking"]()
+    for actor in (OWNER, STAFF["Fulfilment"]):
+        found = [n for n in alerts(actor) if n["title"] == "Lost by the courier"]
+        assert len(found) == 1 and o.reference in found[0]["detail"]
+    assert not [n for n in alerts(STAFF["Returns"]) if "courier" in n["title"]]
+    messages = Message.objects.count()
+    with pytest.raises(OmsError, match="Operations access"):
+        shipments.close_lost(STAFF["Fulfilment"], order_id=o.id, note="Claim 1")
+    shipments.close_lost(OWNER, order_id=o.id, note="Claim 1")
+    done = fresh(o)
+    assert (done.fulfilment, done.returns, done.case.amount) == ("rto", "refund_due", 10000)
+    assert not done.case.restocked and stock() == before
+    assert Message.objects.count() == messages  # Nobody tells the customer that it is coming.
+    assert not [n for n in alerts(OWNER) if n["title"] == "Lost by the courier"]
+
+
+def test_parcel_lost_on_the_way_back(gogully, courier):
+    o = packed()
+    book(o, "Delhivery")
+    awb = fresh(o).shipment.awb
+    for status in ("in_transit", "rto_in_transit", "rto_lost"):
+        courier.scans = [Scan(awb, status)]
+        JOBS["sync_tracking"]()
+    assert [n for n in alerts(OWNER) if n["title"] == "Lost by the courier"]
+    shipments.close_lost(OWNER, order_id=o.id, note="Claim 2")
+    assert fresh(o).returns == "refund_due" and not problems().exists()
+    with pytest.raises(OmsError, match="did not report"):
+        shipments.close_lost(OWNER, order_id=o.id, note="Again")

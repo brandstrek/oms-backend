@@ -9,6 +9,7 @@ from apps.analytics.services import low_stock
 from apps.orders.models import Order
 from apps.purchasing.models import PurchaseOrder
 from apps.shipments.models import DeliveryAttempt
+from apps.shipments.services import problems
 from core.actors import Actor
 from core.money import display
 
@@ -25,6 +26,10 @@ def alerts(actor: Actor) -> list[dict]:
         found.append({"id": key, "title": title, "detail": detail, "url": page})
 
     if actor.dispatch:
+        for e in problems()[:LIMIT]:
+            order = e.shipment.order
+            detail = f"{order.reference} · {e.shipment.courier} {e.shipment.awb}"
+            add(e.status, detail, f"/orders/?order={order.id}", e.pk)
         for a in DeliveryAttempt.objects.filter(resolution="").select_related("order")[:LIMIT]:
             add("Failed delivery", f"{a.order.reference} · {a.reason}", "/ndr/", a.pk)
     if actor.returns:

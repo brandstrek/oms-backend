@@ -30,7 +30,7 @@ Give each brand database its own account, with rights to that database only. `cr
 
 ## Outside services
 
-The application calls Razorpay only when keys are set, and refuses live keys unless `RAZORPAY_LIVE=yes`. A payment counts only after a signature check and an answer from Razorpay itself. The secret key never leaves the server. No code calls NimbusPost or an SMS service yet. Web Push is the only outside delivery, it is optional, and its messages carry no customer or order details.
+The application calls Razorpay only when keys are set, and refuses live keys unless `RAZORPAY_LIVE=yes`. A payment counts only after a signature check and an answer from Razorpay itself. The secret key never leaves the server. NimbusPost gets the delivery address only for a booking, and only with `NIMBUS_LIVE=yes`. No code calls an SMS service yet. Web Push is optional, and its messages carry no customer or order details.
 
 ## Not done
 
@@ -44,3 +44,7 @@ The application calls Razorpay only when keys are set, and refuses live keys unl
 - `encode.py` lists every field that may leave the server. A record without a list raises an error.
 - Courier fees, unit costs and other order costs are added only for the owner. Tests check every page for each role.
 - The page at `/app/` holds no private data. All answers carry `Cache-Control: private, no-store`.
+
+## Private order links
+
+The secret of a link is derived with the server key and is never stored. The database holds only its digest. The secret is behind the `#` in the address, so it does not reach the website's server logs. A link works for one order, 48 hours and the invited mobile number. The owner can withdraw it.

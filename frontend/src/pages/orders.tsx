@@ -1,8 +1,8 @@
-import { Bookmark, Camera, Plus, Printer, Trash2, X } from "lucide-react";
+import { Bookmark, Camera, Copy, MessageCircle, Plus, Printer, Trash2, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, post, refresh, type Row } from "../api";
 import { ActionButton, ActionForm, input, Labelled, Switch, useAction } from "../form";
-import { count, money, plural } from "../format";
+import { count, money, plural, time } from "../format";
 import { useSession } from "../session";
 import { Dates, Filter, Pager, SearchBox, Table, useQuery } from "../table";
 import { Avatar, Badge, Button, ButtonLink, buttonClass, cx, Empty, FileLink, Head, Loaded, Menu, MenuItem, MenuLabel, Modal, Note, Person, Photo, Section, Segmented, State, Tabs, toast } from "../ui";
@@ -149,4 +149,17 @@ export function NewOrder() {
       <Section title="Order"><div className="mb-4 space-y-3"><Segmented label="Type" value={purpose} options={d.purposes} onChange={setPurpose} />{!sale && <p className="text-sm text-ink-soft">This order is free. Its product cost still counts in your profit.</p>}<Switch label="Already handed over in person" checked={handover} onChange={setHandover} /></div>
         <ActionForm name="new_order" hidden={hidden} defaults={{ day: d.today, discount: 0, paid: 0 }} required={handover ? [] : ["street", "city", "state", "pin"]} onDone={() => setBag({})} /></Section></div>;
   }}</Page>;
+}
+
+const linkTones = { Open: "info", Ordered: "good", Expired: "muted", Withdrawn: "muted" } as const;
+const copy = (link: string) => navigator.clipboard.writeText(link).then(() => toast("Link copied"), () => toast("The browser did not allow copying.", false));
+/** Links for invited customers. Each one is for one bag, paid in full on delivery. */
+export function PrivateOrders() {
+  const open = useOpenOrder();
+  return <Page name="private-orders" title="Private orders" sub="A link for one customer, one bag and full cash on delivery. It works for 48 hours." tools={() => <ActionButton name="invite" look="primary" size="md" icon={<Plus />} />}>{(d) => <>
+    <Note>The stock is not held until the customer orders. Send the link only to the mobile number you entered.</Note>
+    <Table name="private-orders" label="Private links" rows={d.page.rows} paged={d.page} id={(i) => i.id} empty={["No private links yet", "Create one for a customer you know."]} columns={[
+      { key: "phone", label: "Customer", cell: (i) => <span className="font-medium">{i.phone}</span> }, { key: "product", label: "Product", cell: (i) => i.product }, { key: "price", label: "Pay on delivery", num: true, cell: (i) => money(i.price) },
+      { key: "state", label: "Status", cell: (i) => <Badge tone={linkTones[i.state as keyof typeof linkTones]}>{i.state}</Badge> }, { key: "expires", label: "Valid until", cell: (i) => time(i.expires_at) }]}
+      actions={(i) => i.order ? <Button onClick={() => open(i.order)}>Order {i.order.reference}</Button> : i.link && <><Button onClick={() => copy(i.link)}><Copy />Copy link</Button><a className={buttonClass()} target="_blank" rel="noreferrer" href={`https://wa.me/91${i.phone}?text=${encodeURIComponent(`Your private GoGully order link: ${i.link}`)}`}><MessageCircle />WhatsApp</a><ActionButton name="revoke_invite" hidden={{ invitation_id: i.id }} /></>} /></>}</Page>;
 }

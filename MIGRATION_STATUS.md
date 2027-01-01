@@ -2,13 +2,13 @@
 
 Last updated: 30 December 2026. Start here to continue the work.
 
-**State:** the application is complete except for three outside connections: NimbusPost, SMS and the keys for Razorpay. The simulated services were removed. Items that could not be checked on the development computer are listed below. Nothing is deployed, and no production data was used.
+**State:** the application is complete except for SMS, which is not connected, and the keys for Razorpay and NimbusPost. The simulated services were removed. Items that could not be checked on the development computer are listed below. Nothing is deployed, and no production data was used.
 
 ## Latest results
 
 | Check | Result |
 | --- | --- |
-| `pytest` | 155 passed |
+| `pytest` | 163 passed |
 | `pytest -m browser -n 2` (Chrome) | 12 passed |
 | GoGully website tests, with `tests/shop_server.py` | 153 passed, 3 skipped |
 | `mypy`, `ruff`, `makemigrations --check` | Clean |
@@ -85,11 +85,17 @@ Last updated: 30 December 2026. Start here to continue the work.
 - Bookings need `NIMBUS_LIVE=yes`. Tests use a stand-in for its servers. No call with a real key has been made.
 - Database changes: `shipments` 0003.
 
+## Lost parcels and private links
+
+- A parcel that the courier lost, damaged or cancelled raises an alert and a push notice. Staff can close it as lost.
+- `apps/orders/invitations.py` replaces the private COD links of the earlier OMS.
+- Database changes: `orders` 0003.
+
 ## GoGully website
 
 - The website is a separate Next.js project in `../gogully`. It uses this OMS through `/api/channel` and `/api/store`.
 - `npm run test:oms` in that project passes against this OMS: catalogue, photos, orders, staff steps, invoice, tracking and review.
-- Private order links (`pilotShop`) placed real COD orders with NimbusPost in the earlier OMS. They are refused here until live couriers exist.
+- Private order links (`pilotShop`) work with this OMS.
 - The live website still uses the earlier OMS. Nothing was deployed.
 
 ## Faults found and fixed during testing

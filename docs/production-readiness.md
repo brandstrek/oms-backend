@@ -1,6 +1,6 @@
 # Production readiness checklist
 
-**Status: not ready for real sales.** It is ready for review and for a staging rehearsal. Razorpay needs keys and a test with its test mode. Courier booking and SMS are not connected.
+**Status: not ready for real sales.** It is ready for review and for a staging rehearsal. Razorpay needs keys and a test with its test mode. Courier booking needs keys and a first real test. SMS is not connected.
 
 ## Verified
 
@@ -26,7 +26,7 @@
 - [ ] Add the NimbusPost keys, check the prices, then book and cancel one real parcel
 - [ ] Connect and test SMS
 - [ ] Enter opening stock, unit costs, owner money and past expenses
-- [ ] Decide whether private order links (`pilotShop`) are still needed, and build them if so
+- [x] Private order links
 - [ ] Have an accountant confirm the GST rate, the GSTIN and the invoice format
 - [ ] Decide how long to keep customer data
 - [ ] Arrange a security review

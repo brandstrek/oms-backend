@@ -3,6 +3,8 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services import work
@@ -25,7 +27,7 @@ from apps.returns.models import ReturnCase
 from core.actors import SYSTEM, Actor
 from core.errors import OmsError, check
 from core.money import display
-from core.tenancy import brand_atomic
+from core.tenancy import brand_atomic, brand_db, require_brand
 
 from .models import CourierPolicy, DeliveryAttempt, PackSession, Shipment, TrackingEvent
 
@@ -461,17 +463,74 @@ LEFT = {
     "pickup_completed", "in_transit", "reached_at_destination", "out_for_delivery", "ndr",
     "exception", "delivered",
 }  # fmt: skip
-STOPPED = {"cancelled": "Cancelled at NimbusPost", "lost": "Lost by the courier",
-           "damaged": "Damaged by the courier"}  # fmt: skip
+STOPPED = {
+    "cancelled": "Cancelled at NimbusPost", "lost": "Lost by the courier",
+    "damaged": "Damaged by the courier", "rto_lost": "Lost by the courier",
+    "rto_damaged": "Damaged by the courier",
+}  # fmt: skip
+
+
+UNDERWAY = Q(order__fulfilment__in=[F.BOOKED, F.SHIPPED, F.OUT]) | Q(
+    order__fulfilment=F.RTO, order__returns=R.INBOUND
+)
+
+
+def _announce(notice: str) -> None:
+    from core.tasks import announce
+
+    brand = require_brand()
+    transaction.on_commit(lambda: announce(brand, notice), using=brand_db())
+
+
+def problems():
+    """Parcels that the courier lost, damaged or cancelled, and that still need a decision."""
+    waiting = Q(shipment__in=Shipment.objects.filter(UNDERWAY))
+    return TrackingEvent.objects.filter(waiting, status__in=set(STOPPED.values())).select_related(
+        "shipment__order"
+    )
+
+
+def close_lost(actor: Actor, *, order_id: str, note: str) -> str:
+    """Close an order whose goods will not come back. Only the online payment is refundable."""
+    check(actor.dispatch and actor.returns, "Owner or Operations access required.")
+    with brand_atomic():
+        order = workflow.lock(order_id)
+        lost = {STOPPED["lost"], STOPPED["damaged"]}
+        check(
+            problems().filter(shipment__order=order, status__in=lost).exists(),
+            "The courier did not report this parcel as lost or damaged.",
+        )
+        if order.fulfilment == F.BOOKED:
+            Shipment.objects.filter(order=order).update(dispatched_at=timezone.now())
+            workflow.move(order, "fulfilment", F.SHIPPED, actor, "Collected by the courier")
+        if order.fulfilment != F.RTO:
+            order.attempts.filter(resolution="").update(resolution="RTO")
+            ReturnCase.objects.create(
+                order=order, kind=ReturnCase.Kind.FAILED, amount=order.due, reason="Lost parcel"
+            )
+            workflow.move(order, "fulfilment", F.RTO, actor, "Lost parcel")
+            workflow.move(order, "returns", R.INBOUND, actor)
+        ReturnCase.objects.filter(order=order).update(
+            restocked=False, inspection=note, received_at=timezone.now()
+        )
+        amount = ReturnCase.objects.get(order=order).amount
+        workflow.move(order, "returns", R.REFUND_DUE if amount else R.CLOSED, actor, note)
+        work(actor, "Lost parcel", order.reference)
+    return f"Closed as lost · {order.reference}"
 
 
 def _follow(order: Order, scan: Scan) -> None:
     """Bring one order to the state that the courier reports."""
     status, returning = scan.status, scan.status.startswith("rto_")
     if status in STOPPED:
-        TrackingEvent.objects.get_or_create(shipment=order.shipment, status=STOPPED[status])
-    if status not in LEFT and not returning:
+        _, new = TrackingEvent.objects.get_or_create(
+            shipment=order.shipment, status=STOPPED[status]
+        )
+        if new:
+            _announce("problem")
         return
+    if order.fulfilment == F.RTO or (status not in LEFT and not returning):
+        return  # The returns team records what comes back.
     if order.fulfilment == F.BOOKED:
         dispatch(SYSTEM, order_id=order.id)
     last = order.attempts.last()
@@ -501,9 +560,7 @@ def sync_tracking(actor: Actor) -> str:
     provider = courier_provider()
     if provider is None:
         return "NimbusPost is not connected."
-    open_ = Shipment.objects.filter(
-        provider=provider.name, order__fulfilment__in=[F.BOOKED, F.SHIPPED, F.OUT]
-    )
+    open_ = Shipment.objects.filter(UNDERWAY, provider=provider.name)
     parcels = dict(open_.values_list("awb", "order_id"))
     if not parcels:
         return "No NimbusPost parcels are on their way."

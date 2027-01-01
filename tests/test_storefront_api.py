@@ -198,12 +198,3 @@ def test_receipt_shows_ndr(client, shop):
         "courier": "DTDC", "days": 3, "provider": "manual"
     }  # fmt: skip
     assert client.get("/api/channel?op=catalogue", **KEY).json() == []
-
-
-def test_private_orders_are_refused_with_a_message(client, shop):
-    """They need NimbusPost, which is not connected."""
-    for op in ("view", "place"):
-        r = post(client, {"action": "pilotShop", "op": op, "invite": "a" * 48, "confirm": True})
-        assert r.status_code == 400 and "not open yet" in r.json()["error"]
-    with use_brand("gogully"):
-        assert not Order.objects.exists()

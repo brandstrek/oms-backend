@@ -12,6 +12,7 @@ from django.db import IntegrityError
 from apps.audit.models import IdempotencyKey
 from apps.audit.services import record
 from apps.catalog import services as catalog
+from apps.catalog.models import Product
 from apps.customers import services as customers
 from apps.customers.models import Customer
 from apps.finance import services as finance
@@ -20,6 +21,7 @@ from apps.integrations.couriers import COURIERS, RULES, SERVICE_NAMES
 from apps.inventory import services as inventory
 from apps.inventory.models import Location
 from apps.notifications.alerts import mark_read
+from apps.orders import invitations
 from apps.orders import services as orders
 from apps.orders.models import Order
 from apps.payments import services as payments
@@ -37,6 +39,7 @@ DISPATCH = {"Owner", "Operations", "Fulfilment"}
 RETURNS = {"Owner", "Operations", "Returns"}
 ANYONE = DISPATCH | RETURNS
 SELLERS = {"Owner", "Operations"}
+PHONE = r"^[6-9][0-9]{9}$"
 
 
 class Rupees(forms.IntegerField):
@@ -148,6 +151,11 @@ def _return_choices():
     return choice(["Return", "Exchange"], label="Type")
 
 
+def _products():
+    found = Product.objects.filter(archived=False, stock__available__gt=0)
+    return choice([(p.slug, str(p)) for p in found], label="Product")
+
+
 def _revoke(actor: Actor, membership_id: int) -> str:
     from apps.accounts.services import revoke_staff
 
@@ -176,7 +184,7 @@ ACTIONS: dict[str, Action] = {
         "day": lambda: forms.DateField(label="Order date"),
         "handover": lambda: yes(label="Already handed over in person"),
         "name": lambda: text(2, 150, label="Customer name"),
-        "phone": lambda: forms.RegexField(r"^[6-9][0-9]{9}$", label="Mobile (+91)"),
+        "phone": lambda: forms.RegexField(PHONE, label="Mobile (+91)"),
         "email": lambda: forms.EmailField(required=False, max_length=200),
         "street": lambda: _optional(150, label="House, street and area"),
         "city": lambda: _optional(150), "state": lambda: _optional(150),
@@ -205,6 +213,12 @@ ACTIONS: dict[str, Action] = {
                                      ("dispatch", "Hand over")]),
         "revision": lambda: whole(0),
     }, "Apply this step to every selected order?"),
+    "invite": Action(invitations.invite, "Create private link", OWNER, {
+        "slug": _products, "phone": lambda: forms.RegexField(PHONE, label="Customer mobile (+91)"),
+    }),
+    "revoke_invite": Action(invitations.revoke, "Withdraw", OWNER, {
+        "invitation_id": lambda: text(36, 36, widget=forms.HiddenInput),
+    }, "Withdraw this private link? The customer can no longer use it.", True),
     # Shipping
     "scan": Action(shipments.scan, "Check unit", DISPATCH, {
         "order_id": order_id, "code": lambda: text(1, 80, label="Barcode or SKU"),
@@ -224,6 +238,9 @@ ACTIONS: dict[str, Action] = {
     "cancel_booking": Action(shipments.cancel_booking, "Cancel booking", DISPATCH,
                              {"order_id": order_id},
                              "Cancel this courier booking? The order returns to packing.", True),
+    "close_lost": Action(shipments.close_lost, "Close as lost", SELLERS, {
+        "order_id": order_id, "note": lambda: text(label="What the courier said"),
+    }),
     "sync_tracking": Action(shipments.sync_tracking, "Update tracking", DISPATCH),
     "nimbus_check": Action(shipments.check_connection, "Check connection", OWNER),
     "book_manual": Action(shipments.book_manual, "Save booking", DISPATCH, {

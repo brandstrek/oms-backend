@@ -56,6 +56,8 @@ function NextStep({ d }: { d: Row }) {
   const state = o.fulfilment[0], back = o.returns[0], cod = o.settlement[0];
   const issue = o.attempts?.find((a: Row) => !a.resolution);
   const inPerson = !o.cod && <ActionButton name="hand_over" size="md" hidden={id} />;
+  if (d.problem === "Cancelled at NimbusPost" && state === "booked") return <><p className="mb-3"><b>{d.problem}.</b> Cancel this booking here too, then book again.</p><ActionButton name="cancel_booking" size="md" hidden={id} /></>;
+  if (d.problem && d.problem !== "Cancelled at NimbusPost") return <><p className="mb-3"><b>{d.problem}.</b> Claim the value from the courier and call the customer. Then close the order. {o.due > 0 ? `The ${money(o.due)} paid online becomes a refund.` : "No refund is due."}</p><ActionButton name="close_lost" look="primary" size="md" hidden={id} /></>;
   if (state === "unpaid") return <p className="text-ink-soft">Waiting for the online payment. The stock is held for 30 minutes.</p>;
   if (state === "verify") return <div className="flex flex-wrap gap-2"><ActionButton name="verify" look="primary" size="md" hidden={id} />{inPerson}</div>;
   if (state === "packing" && d.rates) return <><Booking order={o} first={d} />{inPerson && <div className="mt-4 border-t pt-4">{inPerson}</div>}</>;

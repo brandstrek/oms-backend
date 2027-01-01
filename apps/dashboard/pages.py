@@ -26,7 +26,8 @@ from apps.inventory.models import Location, Movement, StockItem
 from apps.inventory.services import balances
 from apps.notifications.alerts import alerts
 from apps.notifications.models import Message
-from apps.orders.models import Order, OrderLine
+from apps.orders import invitations
+from apps.orders.models import Invitation, Order, OrderLine
 from apps.payments import services as payments_service
 from apps.payments.models import PaymentEntry
 from apps.purchasing.models import PurchaseOrder, Supplier
@@ -188,6 +189,24 @@ def orders(request) -> dict:
     views = SavedView.objects.filter(user=request.user, brand=require_brand())
     return {"views": views, "saved": request.GET.urlencode(),
             **order_table(request, find_orders(request, order_query()))}  # fmt: skip
+
+
+def private_orders(request) -> dict:
+    page = paginate(request, Invitation.objects.select_related("product", "order"))
+    now, rows = timezone.now(), []
+    for i in page:
+        state = (
+            "Ordered" if i.order else "Withdrawn" if i.revoked_at
+            else "Expired" if i.expires_at <= now else "Open"
+        )  # fmt: skip
+        rows.append({
+            "id": i.pk, "product": str(i.product), "price": i.price, "phone": i.phone,
+            "state": state, "created_at": i.created_at, "expires_at": i.expires_at,
+            "link": invitations.link(i) if state == "Open" else "",
+            "order": {"id": i.order.id, "reference": i.order.reference} if i.order else None,
+        })  # fmt: skip
+    page.object_list = rows
+    return {"page": page}
 
 
 def shipping(request) -> dict:
@@ -448,6 +467,8 @@ PAGES: dict[str, Page] = {
     "couriers": Page("Couriers", "Orders", icon="route", roles=OWNER, data=couriers),
     "new-order": Page("New order", "Orders", icon="shopping-cart", roles=SELLERS,
                       data=new_order),
+    "private-orders": Page("Private orders", "Orders", icon="link", roles=OWNER,
+                           data=private_orders),
     "products": Page("Products", "Inventory", icon="package", roles=OWNER, data=products),
     "warehouse": Page("Warehouse", "Inventory", icon="warehouse", roles=OWNER, data=warehouse),
     "movements": Page("Stock history", "Inventory", icon="arrow-left-right", roles=OWNER,

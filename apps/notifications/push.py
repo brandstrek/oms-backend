@@ -26,6 +26,12 @@ NOTICES = {
     "new_order": ("New order", "An order is ready to verify.", "orders", "dispatch"),
     "verify": ("Ready to pack", "A verified order is waiting.", "packing", "dispatch"),
     "ndr": ("Delivery needs attention", "Review the latest delivery issue.", "ndr", "dispatch"),
+    "problem": (
+        "Parcel problem",
+        "The courier lost, damaged or cancelled a parcel.",
+        "alerts",
+        "dispatch",
+    ),
     "open_case": ("New return case", "Open Returns to review it.", "returns", "returns"),
     "receive": ("Return inspected", "Review any refund due.", "returns", ""),
     "deliver": ("Delivery completed", "Review the settlement status.", "finance", ""),
