@@ -62,7 +62,7 @@ class Lines(forms.CharField):
                 continue
             m = re.fullmatch(r"\s*([a-z0-9-]{1,60})\s*,\s*(\d{1,5})\s*,\s*(\d{1,6})\s*", row)
             if not m or not int(m[2]) or not int(m[3]):
-                raise forms.ValidationError(f"Row {n}: use SKU, quantity, unit cost.")
+                raise forms.ValidationError(f"Row {n}: use product code, quantity, unit cost.")
             rows.append({"slug": m[1], "quantity": int(m[2]), "cost": rupees(int(m[3]))})
         return rows
 
@@ -151,6 +151,10 @@ def _return_choices():
     return choice(["Return", "Exchange"], label="Type")
 
 
+def _all_products():
+    return choice([(p.slug, str(p)) for p in Product.objects.all()], label="Product")
+
+
 def _products():
     found = Product.objects.filter(archived=False, stock__available__gt=0)
     return choice([(p.slug, str(p)) for p in found], label="Product")
@@ -221,7 +225,7 @@ ACTIONS: dict[str, Action] = {
     }, "Withdraw this private link? The customer can no longer use it.", True),
     # Shipping
     "scan": Action(shipments.scan, "Check unit", DISPATCH, {
-        "order_id": order_id, "code": lambda: text(1, 80, label="Barcode or SKU"),
+        "order_id": order_id, "code": lambda: text(1, 80, label="Barcode"),
     }),
     "scan_policy": Action(shipments.set_scan_policy, "Save", OWNER, {"required": flag}),
     "pickup": Action(shipments.schedule_pickup, "Schedule pickup", DISPATCH, {
@@ -310,7 +314,9 @@ ACTIONS: dict[str, Action] = {
     # Catalogue
     "product": Action(catalog.save_product, "Save product", OWNER, {
         "revision": lambda: whole(0), "previous_stock": lambda: whole(0),
-        "slug": lambda: forms.RegexField(SLUG, max_length=60, label="SKU / URL slug"),
+        # Empty for a new product: the application creates the code.
+        "slug": lambda: forms.RegexField(SLUG, max_length=60, required=False,
+                                         widget=forms.HiddenInput),
         "name": lambda: text(1, 80), "color": lambda: text(1, 80, label="Colour / variant"),
         "family": lambda: text(0, 80, required=False, label="Variant family"),
         "price": lambda: Rupees(min_value=1, max_value=999_999, label="Selling price ₹"),
@@ -348,7 +354,7 @@ ACTIONS: dict[str, Action] = {
         k: lambda: forms.RegexField(PLACE) for k in ("zone", "rack", "bin")
     }),
     "transfer": Action(inventory.transfer, "Move stock", OWNER, {
-        "slug": lambda: text(1, 60, label="SKU"),
+        "slug": _all_products,
         "source": lambda: choice(places(), label="From"),
         "target": lambda: choice(places(), label="To"), "count": lambda: whole(),
     }),
@@ -365,7 +371,7 @@ ACTIONS: dict[str, Action] = {
     "po": Action(purchasing.create, "Create purchase order", OWNER, {
         "supplier_id": lambda: text(1, 64, label="Supplier"),
         "due": lambda: forms.DateField(label="Delivery date"),
-        "lines": lambda: Lines(label="Items: SKU, quantity, unit cost ₹"),
+        "lines": lambda: Lines(label="Items: product code, quantity, unit cost ₹"),
     }),
     "po_receive": Action(purchasing.receive, "Receive stock", OWNER, {
         "purchase_id": lambda: text(1, 64), "version": lambda: whole(),

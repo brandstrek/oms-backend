@@ -336,7 +336,8 @@ def movements(request) -> dict:
     q = request.GET.get("q", "").strip()[:100]
     rows = Movement.objects.select_related("product")
     if q:
-        rows = rows.filter(Q(product__slug__icontains=q) | Q(reason__icontains=q)
+        rows = rows.filter(Q(product__slug__icontains=q) | Q(product__name__icontains=q)
+                           | Q(product__color__icontains=q) | Q(reason__icontains=q)
                            | Q(reference__icontains=q))  # fmt: skip
     return {"page": paginate(request, rows, 50),
             "products": Product.objects.select_related("stock"),

@@ -5,7 +5,9 @@ import warnings
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.db.models import Q
 from django.utils import timezone
+from django.utils.text import slugify
 from PIL import Image, ImageOps
 
 from apps.inventory import services as stock_service
@@ -63,6 +65,16 @@ def _valid_image(path: str) -> bool:
     return any(path in p for p in Product.objects.values_list("images", flat=True))
 
 
+def _new_slug(name: str, color: str) -> str:
+    """A free code from the colour and name. The website address and the barcode use it."""
+    base = slugify(f"{color} {name}")[:50].strip("-") or "product"
+    slug, n = base, 1
+    while slug in RESERVED or Product.objects.filter(Q(slug=slug) | Q(legacy_slug=slug)).exists():
+        n += 1
+        slug = f"{base}-{n}"
+    return slug
+
+
 def save_product(
     actor: Actor, *, slug: str, revision: int, stock: int, previous_stock: int, **fields
 ) -> str:
@@ -73,6 +85,9 @@ def save_product(
     check(1 <= len(images) <= 12, "Add 1 to 12 photos.")
     check(len(set(images)) == len(images), "Remove duplicate photos.")
     with brand_atomic():
+        if not slug:
+            check(revision == 0, "This listing changed. Reload before saving.")
+            slug = _new_slug(fields["name"], fields["color"])
         product = Product.objects.select_for_update().filter(slug=slug).first()
         if product is None:
             check(revision == 0, "This listing changed. Reload before saving.")

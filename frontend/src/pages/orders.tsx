@@ -73,7 +73,7 @@ function Camera1({ onCode, onClose }: { onCode: (code: string) => void; onClose:
         stop = () => controls.stop();
         if (done) stop();
       } catch (e) {
-        if (!done) setHint(e instanceof Error && e.name === "NotAllowedError" ? "Camera access is blocked. Allow it in the browser settings or type the SKU." : "The camera is not available. Type the SKU or use a USB scanner.");
+        if (!done) setHint(e instanceof Error && e.name === "NotAllowedError" ? "Camera access is blocked. Allow it in the browser settings or type the code under the barcode." : "The camera is not available. Type the code under the barcode or use a USB scanner.");
       }
     };
     void start();
@@ -92,7 +92,7 @@ function PackCard({ o }: { o: Row }) {
   const check = (value: string) => void run({ order_id: o.id, code: value });
   return <section aria-label={o.reference} className="panel p-5"><div className="mb-4 flex items-center justify-between gap-3"><Person lead={<Avatar name={o.customer.name} />} name={o.reference} detail={o.customer.name} />{o.done ? <Badge tone="good">Pack complete</Badge> : <Badge tone="warn">Scan units</Badge>}</div>
     <ul className="space-y-2">{o.lines.map((x: Row, i: number) => <li key={x.product.slug} className="flex items-center gap-3 rounded-md bg-raised px-3 py-2 shadow-soft"><Photo src={x.product.image} className="size-10" /><span className="min-w-0 flex-1 leading-tight"><span className="block truncate font-medium">{x.title}</span><span className="text-xs text-ink-soft">{x.product.slug}</span></span><span className={cx("tabular font-semibold", o.units[i] === x.quantity && "text-success-ink")}>{o.units[i]} / {x.quantity}</span></li>)}</ul>
-    {!o.done && <form className="mt-4 flex items-end gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); check(code); }}><div className="flex-1"><Labelled label="Barcode or SKU">{(id) => <input ref={field} id={id} required maxLength={80} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" className={cx(input, "h-9")} />}</Labelled></div><Button type="submit" look="primary" size="md" busy={busy}>Check unit</Button></form>}
+    {!o.done && <form className="mt-4 flex items-end gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); check(code); }}><div className="flex-1"><Labelled label="Barcode">{(id) => <input ref={field} id={id} required maxLength={80} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" className={cx(input, "h-9")} />}</Labelled></div><Button type="submit" look="primary" size="md" busy={busy}>Check unit</Button></form>}
     {error && <p role="alert" className="mt-2 text-sm text-danger-ink">{error}</p>}
     <div className="mt-4 flex flex-wrap gap-2">{!o.done && <Button onClick={() => setCamera(true)}><Camera />Scan with camera</Button>}<Button look={o.done ? "primary" : "secondary"} onClick={() => open(o)}>Choose courier</Button></div>
     {camera && <Camera1 onClose={() => setCamera(false)} onCode={(c) => { setCamera(false); setCode(c); check(c); }} />}</section>;
@@ -100,7 +100,7 @@ function PackCard({ o }: { o: Row }) {
 export function Packing() {
   return <Page name="packing" title="Packing station" sub={(d) => (d.policy.require_scan ? "Every unit must be scanned before booking." : "Scanning is optional. Once started, it must be finished before booking.")}
     tools={(d) => <ActionButton size="md" name="scan_policy" label={d.policy.require_scan ? "Make scanning optional" : "Require scanning"} hidden={{ required: d.policy.require_scan ? "no" : "yes" }} />}>{(d) => <>
-    <div className="mb-3"><SearchBox placeholder="Order, SKU, customer" /></div>{d.page.rows.length ? <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">{d.page.rows.map((o: Row) => <PackCard key={o.id} o={o} />)}</div> : <div className="panel"><Empty title="No orders to pack" text="Verified orders appear here." /></div>}<Pager page={d.page} /></>}</Page>;
+    <div className="mb-3"><SearchBox placeholder="Order, product, customer" /></div>{d.page.rows.length ? <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">{d.page.rows.map((o: Row) => <PackCard key={o.id} o={o} />)}</div> : <div className="panel"><Empty title="No orders to pack" text="Verified orders appear here." /></div>}<Pager page={d.page} /></>}</Page>;
 }
 
 export function Ndr() {

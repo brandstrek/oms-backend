@@ -11,6 +11,7 @@ from django.test import Client
 
 from apps.accounts.models import User
 from apps.audit.models import Activity
+from apps.catalog.models import Product
 from apps.dashboard.actions import ACTIONS
 from apps.dashboard.encode import encode
 from apps.dashboard.pages import PAGES
@@ -18,7 +19,7 @@ from apps.orders import services as orders
 from apps.orders.models import Order
 from core.tenancy import use_brand
 
-from .conftest import OWNER, PASSWORD, ROOT, act, place, post, stock
+from .conftest import OWNER, PASSWORD, ROOT, act, place, post, product, stock
 from .test_orders import to_booked, to_delivered
 
 pytestmark = pytest.mark.django_db(databases="__all__")
@@ -311,3 +312,28 @@ def test_switching_business_keeps_open_requests_signed_in(sign_in):
     early.cookies["sessionid"] = c.cookies["sessionid"].value
     assert post(c, "brand", brand="second").status_code == 200
     assert early.get(ROOT + "pages/orders").status_code == 200
+
+
+def test_new_products_get_their_code_automatically(sign_in):
+    with use_brand("gogully"):
+        product("bag")
+    c = sign_in("Owner")
+    entry = {
+        "revision": 0, "previous_stock": 0, "name": "Mini Bag", "color": "Sand Beige",
+        "price": 890, "original_price": 990, "stock": 4, "description": "d", "features": "f",
+        "images": "/gogully/bag-0-0.jpg",
+    }  # fmt: skip
+    for name in ("Mini Bag", "Mini Bag", "बैग"):
+        answer = act(c, "product", **entry | {"name": name, "color": entry["color"]})
+        assert answer.json()["ok"], answer.json()
+    with use_brand("gogully"):
+        codes = list(Product.objects.values_list("slug", flat=True))
+        assert codes == ["bag", "sand-beige-mini-bag", "sand-beige-mini-bag-2", "sand-beige"]
+        assert stock("sand-beige-mini-bag") == 4
+    # An edit keeps the code, so links and printed barcodes stay valid.
+    changed = entry | {"slug": "sand-beige-mini-bag", "revision": 1, "previous_stock": 4}
+    assert act(c, "product", **changed | {"name": "Tiny Bag"}).json()["ok"]
+    assert not act(c, "product", **entry | {"revision": 1}).json().get("ok")
+    with use_brand("gogully"):
+        assert Product.objects.get(slug="sand-beige-mini-bag").name == "Tiny Bag"
+        assert Product.objects.count() == 4
