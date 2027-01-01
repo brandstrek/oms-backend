@@ -12,6 +12,7 @@ from django.db import IntegrityError
 from apps.audit.models import IdempotencyKey
 from apps.audit.services import record
 from apps.catalog import services as catalog
+from apps.catalog.models import Product
 from apps.customers import services as customers
 from apps.customers.models import Customer
 from apps.finance import services as finance
@@ -20,6 +21,7 @@ from apps.integrations.couriers import COURIERS, RULES, SERVICE_NAMES
 from apps.inventory import services as inventory
 from apps.inventory.models import Location
 from apps.notifications.alerts import mark_read
+from apps.orders import invitations
 from apps.orders import services as orders
 from apps.orders.models import Order
 from apps.payments import services as payments
@@ -37,6 +39,7 @@ DISPATCH = {"Owner", "Operations", "Fulfilment"}
 RETURNS = {"Owner", "Operations", "Returns"}
 ANYONE = DISPATCH | RETURNS
 SELLERS = {"Owner", "Operations"}
+PHONE = r"^[6-9][0-9]{9}$"
 
 
 class Rupees(forms.IntegerField):
@@ -59,7 +62,7 @@ class Lines(forms.CharField):
                 continue
             m = re.fullmatch(r"\s*([a-z0-9-]{1,60})\s*,\s*(\d{1,5})\s*,\s*(\d{1,6})\s*", row)
             if not m or not int(m[2]) or not int(m[3]):
-                raise forms.ValidationError(f"Row {n}: use SKU, quantity, unit cost.")
+                raise forms.ValidationError(f"Row {n}: use product code, quantity, unit cost.")
             rows.append({"slug": m[1], "quantity": int(m[2]), "cost": rupees(int(m[3]))})
         return rows
 
@@ -148,6 +151,15 @@ def _return_choices():
     return choice(["Return", "Exchange"], label="Type")
 
 
+def _all_products():
+    return choice([(p.slug, str(p)) for p in Product.objects.all()], label="Product")
+
+
+def _products():
+    found = Product.objects.filter(archived=False, stock__available__gt=0)
+    return choice([(p.slug, str(p)) for p in found], label="Product")
+
+
 def _revoke(actor: Actor, membership_id: int) -> str:
     from apps.accounts.services import revoke_staff
 
@@ -176,7 +188,7 @@ ACTIONS: dict[str, Action] = {
         "day": lambda: forms.DateField(label="Order date"),
         "handover": lambda: yes(label="Already handed over in person"),
         "name": lambda: text(2, 150, label="Customer name"),
-        "phone": lambda: forms.RegexField(r"^[6-9][0-9]{9}$", label="Mobile (+91)"),
+        "phone": lambda: forms.RegexField(PHONE, label="Mobile (+91)"),
         "email": lambda: forms.EmailField(required=False, max_length=200),
         "street": lambda: _optional(150, label="House, street and area"),
         "city": lambda: _optional(150), "state": lambda: _optional(150),
@@ -205,9 +217,15 @@ ACTIONS: dict[str, Action] = {
                                      ("dispatch", "Hand over")]),
         "revision": lambda: whole(0),
     }, "Apply this step to every selected order?"),
+    "invite": Action(invitations.invite, "Create private link", OWNER, {
+        "slug": _products, "phone": lambda: forms.RegexField(PHONE, label="Customer mobile (+91)"),
+    }),
+    "revoke_invite": Action(invitations.revoke, "Withdraw", OWNER, {
+        "invitation_id": lambda: text(36, 36, widget=forms.HiddenInput),
+    }, "Withdraw this private link? The customer can no longer use it.", True),
     # Shipping
     "scan": Action(shipments.scan, "Check unit", DISPATCH, {
-        "order_id": order_id, "code": lambda: text(1, 80, label="Barcode or SKU"),
+        "order_id": order_id, "code": lambda: text(1, 80, label="Barcode"),
     }),
     "scan_policy": Action(shipments.set_scan_policy, "Save", OWNER, {"required": flag}),
     "pickup": Action(shipments.schedule_pickup, "Schedule pickup", DISPATCH, {
@@ -224,6 +242,9 @@ ACTIONS: dict[str, Action] = {
     "cancel_booking": Action(shipments.cancel_booking, "Cancel booking", DISPATCH,
                              {"order_id": order_id},
                              "Cancel this courier booking? The order returns to packing.", True),
+    "close_lost": Action(shipments.close_lost, "Close as lost", SELLERS, {
+        "order_id": order_id, "note": lambda: text(label="What the courier said"),
+    }),
     "sync_tracking": Action(shipments.sync_tracking, "Update tracking", DISPATCH),
     "nimbus_check": Action(shipments.check_connection, "Check connection", OWNER),
     "book_manual": Action(shipments.book_manual, "Save booking", DISPATCH, {
@@ -293,7 +314,9 @@ ACTIONS: dict[str, Action] = {
     # Catalogue
     "product": Action(catalog.save_product, "Save product", OWNER, {
         "revision": lambda: whole(0), "previous_stock": lambda: whole(0),
-        "slug": lambda: forms.RegexField(SLUG, max_length=60, label="SKU / URL slug"),
+        # Empty for a new product: the application creates the code.
+        "slug": lambda: forms.RegexField(SLUG, max_length=60, required=False,
+                                         widget=forms.HiddenInput),
         "name": lambda: text(1, 80), "color": lambda: text(1, 80, label="Colour / variant"),
         "family": lambda: text(0, 80, required=False, label="Variant family"),
         "price": lambda: Rupees(min_value=1, max_value=999_999, label="Selling price ₹"),
@@ -331,7 +354,7 @@ ACTIONS: dict[str, Action] = {
         k: lambda: forms.RegexField(PLACE) for k in ("zone", "rack", "bin")
     }),
     "transfer": Action(inventory.transfer, "Move stock", OWNER, {
-        "slug": lambda: text(1, 60, label="SKU"),
+        "slug": _all_products,
         "source": lambda: choice(places(), label="From"),
         "target": lambda: choice(places(), label="To"), "count": lambda: whole(),
     }),
@@ -348,7 +371,7 @@ ACTIONS: dict[str, Action] = {
     "po": Action(purchasing.create, "Create purchase order", OWNER, {
         "supplier_id": lambda: text(1, 64, label="Supplier"),
         "due": lambda: forms.DateField(label="Delivery date"),
-        "lines": lambda: Lines(label="Items: SKU, quantity, unit cost ₹"),
+        "lines": lambda: Lines(label="Items: product code, quantity, unit cost ₹"),
     }),
     "po_receive": Action(purchasing.receive, "Receive stock", OWNER, {
         "purchase_id": lambda: text(1, 64), "version": lambda: whole(),

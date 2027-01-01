@@ -56,6 +56,8 @@ function NextStep({ d }: { d: Row }) {
   const state = o.fulfilment[0], back = o.returns[0], cod = o.settlement[0];
   const issue = o.attempts?.find((a: Row) => !a.resolution);
   const inPerson = !o.cod && <ActionButton name="hand_over" size="md" hidden={id} />;
+  if (d.problem === "Cancelled at NimbusPost" && state === "booked") return <><p className="mb-3"><b>{d.problem}.</b> Cancel this booking here too, then book again.</p><ActionButton name="cancel_booking" size="md" hidden={id} /></>;
+  if (d.problem && d.problem !== "Cancelled at NimbusPost") return <><p className="mb-3"><b>{d.problem}.</b> Claim the value from the courier and call the customer. Then close the order. {o.due > 0 ? `The ${money(o.due)} paid online becomes a refund.` : "No refund is due."}</p><ActionButton name="close_lost" look="primary" size="md" hidden={id} /></>;
   if (state === "unpaid") return <p className="text-ink-soft">Waiting for the online payment. The stock is held for 30 minutes.</p>;
   if (state === "verify") return <div className="flex flex-wrap gap-2"><ActionButton name="verify" look="primary" size="md" hidden={id} />{inPerson}</div>;
   if (state === "packing" && d.rates) return <><Booking order={o} first={d} />{inPerson && <div className="mt-4 border-t pt-4">{inPerson}</div>}</>;
@@ -80,7 +82,7 @@ export function OrderPanel({ id, onClose }: { id: string; onClose: () => void })
       <Loaded from={from}>{(d) => { const a = d.address, s = o!.shipment; return <>
         <div className="mb-5 flex flex-wrap gap-1.5"><States order={o!} /></div>
         <Block title={`Next: ${o!.next_step}`}><NextStep d={d} /></Block>
-        <Block title="Items"><ul className="space-y-2">{o!.lines.map((x: Row) => <li key={x.product.slug} className="flex items-center gap-3"><Photo src={x.product.image} className="size-11" /><span className="min-w-0 flex-1 leading-tight"><span className="block truncate font-medium">{x.title}</span><span className="text-xs text-ink-soft">{x.product.slug} · {x.quantity} × {money(x.price)}</span></span><span className="tabular">{money(x.amount)}</span></li>)}</ul>
+        <Block title="Items"><ul className="space-y-2">{o!.lines.map((x: Row) => <li key={x.product.slug} className="flex items-center gap-3"><Photo src={x.product.image} className="size-11" /><span className="min-w-0 flex-1 leading-tight"><span className="block truncate font-medium">{x.title}</span><span className="text-xs text-ink-soft">{x.quantity} × {money(x.price)}</span></span><span className="tabular">{money(x.amount)}</span></li>)}</ul>
           <dl className="tabular mt-4 grid grid-cols-2 gap-y-1 border-t pt-3 [&>dd]:text-right [&>dt]:text-ink-soft"><dt>Discount{d.coupon && ` · ${d.coupon}`}</dt><dd>{money(d.discount)}</dd><dt>Total</dt><dd className="font-semibold">{money(o!.total)}</dd><dt>Paid in advance</dt><dd>{money(o!.due)}</dd><dt>COD balance</dt><dd>{money(o!.balance)}</dd></dl></Block>
         <Block title="Customer"><Facts rows={[["Name", a.name], ["Phone", a.phone], ["Address", [a.street, a.city, `${a.state} ${a.pin}`.trim()].filter(Boolean).join(", ")], ["Notes", a.notes]]} /></Block>
         <Block title="Shipment" action={can.dispatch && <span className="flex gap-2">{["booked", "shipped", "out"].includes(o!.fulfilment[0]) && <FileLink href={`/document/labels/${o!.id}/`}><Printer />Label</FileLink>}<FileLink href={`/document/slip/${o!.id}/`}><Printer />Packing slip</FileLink>{d.invoice_ready && <FileLink href={`/document/invoice/${o!.id}/`}><FileText />Invoice</FileLink>}</span>}>

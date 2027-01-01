@@ -144,10 +144,10 @@ def packing_slip_pdf(o: Order) -> bytes:
         _text(c, name, 30, 545, 18, True, GREEN)
         _text(c, f"PACKING SLIP  {o.reference}", 390, 547, 11, True, right=True)
         _address(c, o, 30, 512)
-        _text(c, "SKU", 30, 445, 9, True, MUTED)
+        _text(c, "ITEMS", 30, 445, 9, True, MUTED)
         _text(c, "UNITS", 390, 445, 9, True, MUTED, True)
         for i, x in enumerate(lines[start : start + 16]):
-            _text(c, f"{x.product.slug}  |  {x.title}"[:60], 30, 422 - i * 22, 10)
+            _text(c, x.title[:60], 30, 422 - i * 22, 10)
             _text(c, x.quantity, 390, 422 - i * 22, 11, True, right=True)
         _text(c, "Please check your items. Tell us if anything is missing.", 30, 28, 8, color=MUTED)
         c.showPage()
@@ -156,7 +156,7 @@ def packing_slip_pdf(o: Order) -> bytes:
 
 
 def barcode_pdf(slug: str, title: str) -> bytes:
-    """A Code 128 SKU label. The page grows with the SKU length."""
+    """A Code 128 product label. The page grows with the code length."""
     out = io.BytesIO()
     bar = code128.Code128(slug, barHeight=48, barWidth=0.9)
     width = max(216, bar.width + 24)

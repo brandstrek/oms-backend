@@ -34,6 +34,7 @@ erDiagram
   Order ||--|{ OrderLine : contains
   Product ||--o{ OrderLine : "sold in"
   Order ||--o{ OrderEvent : has
+  Order ||--o| Invitation : "placed from"
   Order ||--o{ PaymentEntry : has
   Order ||--o| PackSession : has
   Order ||--o| Shipment : has

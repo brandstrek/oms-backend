@@ -172,7 +172,7 @@ def test_order_lifecycle(visit, order):
     panel(staff).get_by_role("button", name="Confirm shipment").click()
     expect(panel(staff)).to_contain_text("Next: Pack and book")
     staff.goto("/app/packing")
-    code = staff.get_by_label("Barcode or SKU")
+    code = staff.get_by_label("Barcode")
     code.fill("wrong")
     code.press("Enter")
     expect(staff.locator("#content [role=alert]")).to_contain_text("Rejected")

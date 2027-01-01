@@ -1,8 +1,8 @@
-import { Bookmark, Camera, Plus, Printer, Trash2, X } from "lucide-react";
+import { Bookmark, Camera, Copy, MessageCircle, Plus, Printer, Trash2, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, post, refresh, type Row } from "../api";
 import { ActionButton, ActionForm, input, Labelled, Switch, useAction } from "../form";
-import { count, money, plural } from "../format";
+import { count, money, plural, time } from "../format";
 import { useSession } from "../session";
 import { Dates, Filter, Pager, SearchBox, Table, useQuery } from "../table";
 import { Avatar, Badge, Button, ButtonLink, buttonClass, cx, Empty, FileLink, Head, Loaded, Menu, MenuItem, MenuLabel, Modal, Note, Person, Photo, Section, Segmented, State, Tabs, toast } from "../ui";
@@ -73,7 +73,7 @@ function Camera1({ onCode, onClose }: { onCode: (code: string) => void; onClose:
         stop = () => controls.stop();
         if (done) stop();
       } catch (e) {
-        if (!done) setHint(e instanceof Error && e.name === "NotAllowedError" ? "Camera access is blocked. Allow it in the browser settings or type the SKU." : "The camera is not available. Type the SKU or use a USB scanner.");
+        if (!done) setHint(e instanceof Error && e.name === "NotAllowedError" ? "Camera access is blocked. Allow it in the browser settings or type the code under the barcode." : "The camera is not available. Type the code under the barcode or use a USB scanner.");
       }
     };
     void start();
@@ -92,7 +92,7 @@ function PackCard({ o }: { o: Row }) {
   const check = (value: string) => void run({ order_id: o.id, code: value });
   return <section aria-label={o.reference} className="panel p-5"><div className="mb-4 flex items-center justify-between gap-3"><Person lead={<Avatar name={o.customer.name} />} name={o.reference} detail={o.customer.name} />{o.done ? <Badge tone="good">Pack complete</Badge> : <Badge tone="warn">Scan units</Badge>}</div>
     <ul className="space-y-2">{o.lines.map((x: Row, i: number) => <li key={x.product.slug} className="flex items-center gap-3 rounded-md bg-raised px-3 py-2 shadow-soft"><Photo src={x.product.image} className="size-10" /><span className="min-w-0 flex-1 leading-tight"><span className="block truncate font-medium">{x.title}</span><span className="text-xs text-ink-soft">{x.product.slug}</span></span><span className={cx("tabular font-semibold", o.units[i] === x.quantity && "text-success-ink")}>{o.units[i]} / {x.quantity}</span></li>)}</ul>
-    {!o.done && <form className="mt-4 flex items-end gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); check(code); }}><div className="flex-1"><Labelled label="Barcode or SKU">{(id) => <input ref={field} id={id} required maxLength={80} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" className={cx(input, "h-9")} />}</Labelled></div><Button type="submit" look="primary" size="md" busy={busy}>Check unit</Button></form>}
+    {!o.done && <form className="mt-4 flex items-end gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); check(code); }}><div className="flex-1"><Labelled label="Barcode">{(id) => <input ref={field} id={id} required maxLength={80} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" className={cx(input, "h-9")} />}</Labelled></div><Button type="submit" look="primary" size="md" busy={busy}>Check unit</Button></form>}
     {error && <p role="alert" className="mt-2 text-sm text-danger-ink">{error}</p>}
     <div className="mt-4 flex flex-wrap gap-2">{!o.done && <Button onClick={() => setCamera(true)}><Camera />Scan with camera</Button>}<Button look={o.done ? "primary" : "secondary"} onClick={() => open(o)}>Choose courier</Button></div>
     {camera && <Camera1 onClose={() => setCamera(false)} onCode={(c) => { setCamera(false); setCode(c); check(c); }} />}</section>;
@@ -100,7 +100,7 @@ function PackCard({ o }: { o: Row }) {
 export function Packing() {
   return <Page name="packing" title="Packing station" sub={(d) => (d.policy.require_scan ? "Every unit must be scanned before booking." : "Scanning is optional. Once started, it must be finished before booking.")}
     tools={(d) => <ActionButton size="md" name="scan_policy" label={d.policy.require_scan ? "Make scanning optional" : "Require scanning"} hidden={{ required: d.policy.require_scan ? "no" : "yes" }} />}>{(d) => <>
-    <div className="mb-3"><SearchBox placeholder="Order, SKU, customer" /></div>{d.page.rows.length ? <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">{d.page.rows.map((o: Row) => <PackCard key={o.id} o={o} />)}</div> : <div className="panel"><Empty title="No orders to pack" text="Verified orders appear here." /></div>}<Pager page={d.page} /></>}</Page>;
+    <div className="mb-3"><SearchBox placeholder="Order, product, customer" /></div>{d.page.rows.length ? <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">{d.page.rows.map((o: Row) => <PackCard key={o.id} o={o} />)}</div> : <div className="panel"><Empty title="No orders to pack" text="Verified orders appear here." /></div>}<Pager page={d.page} /></>}</Page>;
 }
 
 export function Ndr() {
@@ -149,4 +149,17 @@ export function NewOrder() {
       <Section title="Order"><div className="mb-4 space-y-3"><Segmented label="Type" value={purpose} options={d.purposes} onChange={setPurpose} />{!sale && <p className="text-sm text-ink-soft">This order is free. Its product cost still counts in your profit.</p>}<Switch label="Already handed over in person" checked={handover} onChange={setHandover} /></div>
         <ActionForm name="new_order" hidden={hidden} defaults={{ day: d.today, discount: 0, paid: 0 }} required={handover ? [] : ["street", "city", "state", "pin"]} onDone={() => setBag({})} /></Section></div>;
   }}</Page>;
+}
+
+const linkTones = { Open: "info", Ordered: "good", Expired: "muted", Withdrawn: "muted" } as const;
+const copy = (link: string) => navigator.clipboard.writeText(link).then(() => toast("Link copied"), () => toast("The browser did not allow copying.", false));
+/** Links for invited customers. Each one is for one bag, paid in full on delivery. */
+export function PrivateOrders() {
+  const open = useOpenOrder();
+  return <Page name="private-orders" title="Private orders" sub="A link for one customer, one bag and full cash on delivery. It works for 48 hours." tools={() => <ActionButton name="invite" look="primary" size="md" icon={<Plus />} />}>{(d) => <>
+    <Note>The stock is not held until the customer orders. Send the link only to the mobile number you entered.</Note>
+    <Table name="private-orders" label="Private links" rows={d.page.rows} paged={d.page} id={(i) => i.id} empty={["No private links yet", "Create one for a customer you know."]} columns={[
+      { key: "phone", label: "Customer", cell: (i) => <span className="font-medium">{i.phone}</span> }, { key: "product", label: "Product", cell: (i) => i.product }, { key: "price", label: "Pay on delivery", num: true, cell: (i) => money(i.price) },
+      { key: "state", label: "Status", cell: (i) => <Badge tone={linkTones[i.state as keyof typeof linkTones]}>{i.state}</Badge> }, { key: "expires", label: "Valid until", cell: (i) => time(i.expires_at) }]}
+      actions={(i) => i.order ? <Button onClick={() => open(i.order)}>Order {i.order.reference}</Button> : i.link && <><Button onClick={() => copy(i.link)}><Copy />Copy link</Button><a className={buttonClass()} target="_blank" rel="noreferrer" href={`https://wa.me/91${i.phone}?text=${encodeURIComponent(`Your private GoGully order link: ${i.link}`)}`}><MessageCircle />WhatsApp</a><ActionButton name="revoke_invite" hidden={{ invitation_id: i.id }} /></>} /></>}</Page>;
 }

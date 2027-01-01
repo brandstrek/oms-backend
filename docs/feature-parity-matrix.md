@@ -13,6 +13,7 @@
 | Courier rules, comparison, override, weight | Simulated | Rules use NimbusPost prices. Staff can enter a booking by hand | order tests |
 | NimbusPost | Partially implemented (off in demo) | Implemented. Needs keys, and `NIMBUS_LIVE=yes` for bookings | `test_nimbuspost.py` |
 | Automatic messages | Simulated | Saved, not sent. **SMS is not connected** | connection tests |
+| Private order links | Implemented | Implemented | private order tests |
 | AWB, labels, packing slip, pickup, tracking | Simulated | Implemented with an AWB entered by staff | document tests |
 | Delivery failure, retry, return to origin | Implemented | Implemented | API tests |
 | Returns, exchange, inspection, damaged stock | Implemented | Implemented | order tests |

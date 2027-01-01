@@ -8,6 +8,7 @@ from apps.catalog.models import Product, Review
 from apps.customers.services import capture, convert
 from apps.integrations.payments import payment_gateway
 from apps.invoices.services import invoice_ready
+from apps.orders import invitations
 from apps.orders import services as orders
 from apps.orders.models import Order
 from apps.payments import services as payments
@@ -179,8 +180,14 @@ def review(body: dict) -> dict:
 
 
 def private_order(body: dict) -> dict:
-    """Invited customers ordered with COD in the earlier OMS. That needs NimbusPost."""
-    raise OmsError("Private orders are not open yet. Please contact GoGully.")
+    """An invited customer opens a private link, then orders with full cash on delivery."""
+    limit(f"{require_brand()}:invitations", 300, 600)
+    secret = _text(body, "invite", 1, 100)
+    if body.get("op") == "view":
+        return invitations.view(secret)
+    _need(body.get("op") == "place" and body.get("confirm") is True)
+    price = rupees(_integer(body.get("price"), 1, 9_999_999))
+    return invitations.place(secret, address=_address(body), price=price)
 
 
 ACTIONS = {

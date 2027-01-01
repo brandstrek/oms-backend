@@ -21,7 +21,7 @@ navigator.serviceWorker?.register("/sw.js").catch(() => {});
 const pages = {
   overview: overview.Overview, work: overview.Work, alerts: settings.Alerts, orders: orders.Orders, risk: orders.Risk,
   packing: orders.Packing, shipping: orders.Shipping, ndr: orders.Ndr, returns: orders.Returns, couriers: orders.Couriers,
-  "new-order": orders.NewOrder, products: stock.Products, warehouse: stock.Warehouse, movements: stock.Movements,
+  "new-order": orders.NewOrder, "private-orders": orders.PrivateOrders, products: stock.Products, warehouse: stock.Warehouse, movements: stock.Movements,
   forecast: stock.Forecast, suppliers: stock.Suppliers, purchases: stock.Purchases, customers: customers.Customers,
   messages: customers.Messages, recovery: customers.Recovery, coupons: customers.Coupons, reviews: customers.Reviews,
   payments: money.Payments, finance: money.Finance, costs: money.Costs, expenses: money.Expenses, capital: money.Capital, profit: money.Profit,

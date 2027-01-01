@@ -83,7 +83,7 @@ def gst(a: date, b: date) -> Sequence[Row]:
 
 
 def inventory(a: date, b: date) -> Sequence[Row]:
-    return [["SKU", "Product", "Colour", "Available", "Damaged", "Price INR", "Unit cost INR",
+    return [["Code", "Product", "Colour", "Available", "Damaged", "Price INR", "Unit cost INR",
              "State"]] + [
         [p.slug, p.name, p.color, p.stock.available, p.stock.damaged, rs(p.price),
          rs(p.stock.unit_cost), "Archived" if p.archived else "Active"]
@@ -93,7 +93,7 @@ def inventory(a: date, b: date) -> Sequence[Row]:
 
 def movements(a: date, b: date) -> Sequence[Row]:
     rows = Movement.objects.filter(created_at__date__range=(a, b)).select_related("product")
-    return [["Time IST", "SKU", "Change", "Balance", "Reason", "Reference", "Person"]] + [
+    return [["Time IST", "Code", "Change", "Balance", "Reason", "Reference", "Person"]] + [
         [timezone.localtime(m.created_at).strftime("%Y-%m-%d %H:%M"), m.product.slug, m.delta,
          m.balance, m.reason, m.reference, m.actor]
         for m in rows

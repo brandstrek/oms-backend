@@ -103,6 +103,10 @@ Before each booking, the application looks for an active booking of the same ord
 
 `sms_gateway()` returns `None` today. Write a class with the methods listed in the same file and return it. `tests/fakes.py` has an example. Keep keys in environment variables.
 
+### Private order links
+
+The owner creates a link under Orders > Private orders for one customer and one item. The customer pays in full on delivery. A link works once, for 48 hours, and only with the invited mobile number. It opens the website at `STOREFRONT_URL`.
+
 ## Connect the website
 
 The GoGully website is a separate Next.js project in `../gogully`. Its `.env.local` needs `OMS_URL=http://127.0.0.1:8000` and the same `OMS_CHANNEL_KEY` as this project. In development the key is preset in `config/settings/development.py`. In production, set a private random key on both servers.

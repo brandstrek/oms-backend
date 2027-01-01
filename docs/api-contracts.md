@@ -26,7 +26,7 @@ These keep the formats, status codes and error texts of the Next.js system, exce
 | `verify` | Confirm the payment with the signed answer of the payment window |
 | `draft` | Save an unfinished checkout |
 | `review` | Submit a review for a delivered order |
-| `pilotShop` | Always refused with a message. The Next.js OMS used it for invited customers with real COD orders |
+| `pilotShop` | Private order link. `op` is `view` or `place`, `invite` is the 48-character secret. `place` adds `address`, `price` and `confirm: true`. The answer has `offer`, `ref`, `placed` and, after the order, `id` |
 
 Amounts are whole rupees. `request` is a UUID. The same `request` with the same details returns the first order. If `expected` differs from the current total, the order is refused.
 

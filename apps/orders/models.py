@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 from django.db.models import Q
 
@@ -145,3 +147,21 @@ class OrderEvent(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class Invitation(models.Model):
+    """A private link for one customer, one item and full cash on delivery."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    digest = models.CharField(max_length=64, unique=True, help_text="SHA-256 of the secret")
+    product = models.ForeignKey("catalog.Product", models.PROTECT)
+    price = models.BigIntegerField(help_text="Paise at the time of the invitation")
+    phone = models.CharField(max_length=10)
+    order = models.OneToOneField(Order, models.PROTECT, null=True, related_name="invitation")
+    created_by = models.CharField(max_length=120)
+    created_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-created_at"]
