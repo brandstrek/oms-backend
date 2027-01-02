@@ -21,9 +21,10 @@ from apps.orders.models import Order
 from apps.payments import services as payments
 from core.actors import STOREFRONT
 from core.errors import OmsError
+from core.tasks import JOBS
 from core.tenancy import use_brand
 
-from .conftest import OWNER, fresh, product, reserve, stock
+from .conftest import OWNER, STAFF, fresh, product, reserve, stock
 
 pytestmark = pytest.mark.django_db(databases="__all__")
 KEYS = {"key": "rzp_test_1", "secret": "s3cret", "webhook_secret": "hook"}
@@ -53,6 +54,9 @@ class Server:
             raise URLError("down")
         if path == "orders":
             return io.BytesIO(b'{"id": "order_1"}')
+        if path.endswith("/payments"):
+            failed = {**self.payment, "id": "pay_0", "status": "failed"}
+            return io.BytesIO(json.dumps({"items": [failed, self.payment]}).encode())
         if path.endswith("/capture"):
             self.payment["status"] = "captured"
             if self.refuse_capture:
@@ -162,6 +166,42 @@ def test_webhook_completes_an_order_once(server, client, db):
     with use_brand("gogully"):
         payments.confirm(STOREFRONT, order_id=o.id, payload=answer())
         assert fresh(o).fulfilment == "verify" and o.payments.count() == 1 and stock() == 4
+
+
+@pytest.mark.parametrize("status", ["captured", "authorized"])
+def test_lost_confirmation_is_found_by_asking(server, gogully, status):
+    o = paying()
+    server.payment["status"] = "failed"
+    with pytest.raises(OmsError, match="received no money"):
+        payments.check_payment(OWNER, order_id=o.id)
+    assert fresh(o).fulfilment == "unpaid"
+    server.payment["status"] = status
+    assert "Payment found" in payments.check_payment(OWNER, order_id=o.id)
+    assert fresh(o).fulfilment == "verify" and payments.captured(o) == 10000
+    with pytest.raises(OmsError, match="no open online payment"):
+        payments.check_payment(OWNER, order_id=o.id)
+    with pytest.raises(OmsError, match="access required"):
+        payments.check_payment(STAFF["Returns"], order_id=o.id)
+
+
+def test_job_finds_the_payment_before_the_order_expires(server, gogully):
+    o = paying()
+    Order.objects.filter(pk=o.pk).update(created_at=timezone.now() - timedelta(minutes=40))
+    left = stock()
+    server.down = True
+    assert payments.find_payments(OWNER) == 0
+    server.down = False
+    JOBS["expire_reservations"]()
+    assert fresh(o).fulfilment == "verify" and stock() == left
+    assert payments.find_payments(OWNER) == 0 and o.payments.count() == 1
+
+
+def test_money_found_after_expiry_becomes_a_refund(server, gogully):
+    o = paying()
+    Order.objects.filter(pk=o.pk).update(created_at=timezone.now() - timedelta(hours=1))
+    orders.expire_reservations(OWNER)
+    assert "Refund it" in payments.check_payment(OWNER, order_id=o.id)
+    assert (fresh(o).fulfilment, fresh(o).returns) == ("expired", "refund_due")
 
 
 def test_webhook_ignores_other_events(server, client, db):

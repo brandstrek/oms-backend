@@ -29,7 +29,9 @@ def daily_close() -> None:
 
 def expire_reservations() -> None:
     from apps.orders.services import expire_reservations as expire
+    from apps.payments.services import find_payments
 
+    find_payments(SYSTEM)  # First, so a paid order never loses its stock.
     expire()
 
 

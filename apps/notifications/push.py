@@ -23,7 +23,7 @@ HOSTS = {"fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.ap
 SUFFIXES = (".push.apple.com", ".notify.windows.com")
 NOTICES = {
     # action: (title, body, page, roles besides the owner)
-    "new_order": ("New order", "An order is ready to verify.", "orders", "dispatch"),
+    "new_order": ("New order", "A new order is ready for shipping.", "orders", "dispatch"),
     "verify": ("Ready to pack", "A verified order is waiting.", "packing", "dispatch"),
     "ndr": ("Delivery needs attention", "Review the latest delivery issue.", "ndr", "dispatch"),
     "problem": (

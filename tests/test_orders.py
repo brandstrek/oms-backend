@@ -107,7 +107,7 @@ def test_skipping_states_is_rejected(gogully):
 def test_full_lifecycle_history_and_messages(gogully):
     o = place()
     orders.verify(STAFF["Operations"], order_id=o.id)
-    with pytest.raises(OmsError, match="Already verified"):
+    with pytest.raises(OmsError, match="already in Shipping"):
         orders.verify(OWNER, order_id=o.id)
     book_manual(o)
     raise_pickup = date.today() + timedelta(days=1)

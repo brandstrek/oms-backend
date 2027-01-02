@@ -24,6 +24,9 @@ class FakeGateway:
             raise OmsError("The payment could not be verified.")
         return payload["razorpay_payment_id"]
 
+    def paid(self, provider_order: str) -> str | None:
+        return None
+
     def event(self, body: bytes, signature: str) -> tuple[str, str] | None:
         raise NotImplementedError
 

@@ -256,6 +256,16 @@ def test_saved_filters(sign_in, shop):
     assert c.get(ROOT + "pages/orders").json()["views"] == []
 
 
+def test_order_default_filter_uses_effective_search_filters(sign_in, shop):
+    Order.objects.filter(pk=shop[1].pk).update(payment=Order.Payment.PENDING)
+    Order.objects.filter(pk=shop[2].pk).update(payment=Order.Payment.FAILED)
+    c = sign_in("Owner")
+
+    assert c.get(ROOT + "pages/orders?q=+++").json()["page"]["total"] == 1
+    assert c.get(ROOT + "pages/orders?status=unknown").json()["page"]["total"] == 1
+    assert c.get(ROOT + "pages/orders?status=verify").json()["page"]["total"] == 2
+
+
 def test_encoder_refuses_unlisted_records(people):
     with pytest.raises(TypeError):
         encode({"user": people["Owner"]}, OWNER)

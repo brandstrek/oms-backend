@@ -22,6 +22,10 @@ class PaymentGateway(Protocol):
         """Check the signed answer of the payment window. Return the payment reference."""
         ...
 
+    def paid(self, provider_order: str) -> str | None:
+        """Ask the service about a payment. Return its reference when the money arrived."""
+        ...
+
     def event(self, body: bytes, signature: str) -> tuple[str, str] | None:
         """Read a signed webhook. Return the payment ID and reference of captured money."""
         ...
