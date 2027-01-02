@@ -214,7 +214,7 @@ def create(
             _release(order, Order.Payment.COD if sale else Order.Payment.FREE, actor)
         if handover:
             hand_over(actor, order_id=order.id)
-    return f"{order.reference} {'handed over' if handover else 'added to Verify orders'}"
+    return f"{order.reference} {'handed over' if handover else 'added to Orders'}"
 
 
 def hand_over(actor: Actor, *, order_id: str) -> str:
@@ -255,12 +255,12 @@ def verify(actor: Actor, *, order_id: str) -> str:
     check(actor.dispatch, "Owner or appropriate staff access required.")
     with brand_atomic():
         order = workflow.lock(order_id)
-        check(order.fulfilment == F.VERIFY, "Already verified. Open Shipping.")
+        check(order.fulfilment == F.VERIFY, "This order is already in Shipping, or it is not paid.")
         order.verified_at = timezone.now()
         workflow.move(order, "fulfilment", F.PACKING, actor)
         work(actor, "Confirmed", order.reference)
         message_for(order, "Confirmed")
-    return f"Verified {order.reference}"
+    return f"Moved to shipping · {order.reference}"
 
 
 def cancel(actor: Actor, *, order_id: str, reason: str = "Cancelled before pickup") -> str:

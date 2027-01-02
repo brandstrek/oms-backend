@@ -199,8 +199,10 @@ ACTIONS: dict[str, Action] = {
     "hand_over": Action(orders.hand_over, "Hand over in person", DISPATCH,
                         {"order_id": order_id}, "Did the customer receive the goods?",
                         push="deliver"),
-    "verify": Action(orders.verify, "Confirm shipment", DISPATCH, {"order_id": order_id},
+    "verify": Action(orders.verify, "Move to shipping", DISPATCH, {"order_id": order_id},
                      push="verify"),
+    "check_payment": Action(payments.check_payment, "Check payment", DISPATCH,
+                            {"order_id": order_id}),
     "cancel": Action(orders.cancel, "Cancel order", DISPATCH, {
         "order_id": order_id, "reason": lambda: text(),
     }, "Cancel this order and release its stock?", True),
@@ -213,7 +215,8 @@ ACTIONS: dict[str, Action] = {
     }),
     "bulk": Action(_bulk, "Apply", DISPATCH, {
         "ids": lambda: forms.RegexField(r"^[a-f0-9]{48}(,[a-f0-9]{48}){0,24}$"),
-        "operation": lambda: choice([("verify", "Verify"), ("book", "Book recommended courier"),
+        "operation": lambda: choice([("verify", "Move to shipping"),
+                                     ("book", "Book recommended courier"),
                                      ("dispatch", "Hand over")]),
         "revision": lambda: whole(0),
     }, "Apply this step to every selected order?"),

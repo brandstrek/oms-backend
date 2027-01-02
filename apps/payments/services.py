@@ -1,5 +1,6 @@
 import logging
 import uuid
+from datetime import timedelta
 
 from django.db import IntegrityError
 from django.db.models import Sum
@@ -99,6 +100,55 @@ def webhook(actor: Actor, *, body: bytes, signature: str) -> None:
         log.warning("Payment %s belongs to no order", reference)
         return
     _received(order_id, actor, gateway.name, reference)
+
+
+def _waiting():
+    """Website orders that opened a payment but hold no money yet."""
+    F = Order.Fulfilment
+    return Order.objects.filter(
+        fulfilment__in=[F.UNPAID, F.EXPIRED, F.CANCELLED], payments__isnull=True
+    ).exclude(gateway_order="")
+
+
+def check_payment(actor: Actor, *, order_id: str) -> str:
+    """Ask the gateway about one order, when its confirmation did not arrive."""
+    check(actor.dispatch, "Owner or appropriate staff access required.")
+    gateway = payment_gateway()
+    if gateway is None:
+        raise OmsError("Razorpay is not connected.")
+    order = _waiting().filter(pk=order_id).first()
+    if order is None:
+        raise OmsError("This order has no open online payment.")
+    reference = gateway.paid(order.gateway_order)
+    if reference is None:
+        raise OmsError("Razorpay has received no money for this order.")
+    _received(order.pk, actor, gateway.name, reference)
+    order.refresh_from_db()
+    if order.fulfilment == Order.Fulfilment.VERIFY:
+        return f"Payment found · {order.reference}"
+    return f"Payment found after the order closed. Refund it · {order.reference}"
+
+
+def find_payments(actor: Actor) -> int:
+    """Ask the gateway about recent unpaid orders. A lost confirmation then loses no order."""
+    gateway = payment_gateway()
+    if gateway is None:
+        return 0
+    recent = _waiting().filter(created_at__gt=timezone.now() - timedelta(hours=2))
+    count = 0
+    for order_id, opened in list(recent.values_list("pk", "gateway_order")[:25]):
+        try:
+            reference = gateway.paid(opened)
+        except OmsError:
+            break  # The next run asks again.
+        if reference is None:
+            continue
+        try:
+            _received(order_id, actor, gateway.name, reference)
+            count += 1
+        except OmsError as e:
+            log.warning("Payment %s was not applied: %s", reference, e)
+    return count
 
 
 def _received(order_id: str, actor: Actor, provider: str, reference: str) -> None:

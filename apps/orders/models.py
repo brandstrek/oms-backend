@@ -9,7 +9,7 @@ class Order(models.Model):
 
     class Fulfilment(models.TextChoices):
         UNPAID = "unpaid", "Awaiting payment"
-        VERIFY = "verify", "Verify"
+        VERIFY = "verify", "New"
         PACKING = "packing", "Packing"
         BOOKED = "booked", "Booked"
         SHIPPED = "shipped", "In transit"

@@ -107,7 +107,7 @@ def find_orders(request, rows):
 
 
 NEXT = {
-    F_.VERIFY: "Verify order", F_.PACKING: "Pack and book", F_.BOOKED: "Hand to courier",
+    F_.VERIFY: "Move to shipping", F_.PACKING: "Pack and book", F_.BOOKED: "Hand to courier",
     F_.SHIPPED: "Track delivery", F_.OUT: "Confirm delivery", F_.UNPAID: "Awaiting payment",
 }  # fmt: skip
 
@@ -141,7 +141,7 @@ def queues(actor) -> list[tuple[str, int, str, str]]:
     if actor.dispatch:
         issues = Order.objects.filter(attempts__resolution="").distinct().count()
         rows = [
-            ("Pending verification", n.get("verify", 0), "/orders/?status=verify", "orders"),
+            ("New orders", n.get("verify", 0), "/orders/?status=verify", "orders"),
             ("Packing queue", n.get("packing", 0), "/packing/", "packing"),
             ("Ready to ship", n.get("booked", 0), "/shipping/?status=booked", "shipping"),
             ("In transit", n.get("shipped", 0) + n.get("out", 0), "/shipping/", "shipping"),
@@ -186,9 +186,20 @@ def work(request) -> dict:
 
 
 def orders(request) -> dict:
+    """Orders with a payment. Unpaid website orders have their own tab, but a search finds all."""
+    g, rows = request.GET, find_orders(request, order_query())
+    waiting = Q(payment__in=[Order.Payment.PENDING, Order.Payment.FAILED])
+    view = "unpaid" if g.get("view") == "unpaid" else ""
+    q = g.get("q", "").strip()[:100]
+    status = g.get("status")
+    if view:
+        rows = rows.filter(waiting)
+    elif not q and status not in F_.values:
+        rows = rows.exclude(waiting)
     views = SavedView.objects.filter(user=request.user, brand=require_brand())
-    return {"views": views, "saved": request.GET.urlencode(),
-            **order_table(request, find_orders(request, order_query()))}  # fmt: skip
+    return {"views": views, "saved": g.urlencode(), "view": view,
+            "unpaid": Order.objects.filter(fulfilment=F_.UNPAID).count(),
+            **order_table(request, rows)}  # fmt: skip
 
 
 def private_orders(request) -> dict:

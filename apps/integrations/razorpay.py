@@ -70,14 +70,24 @@ class Razorpay:
         )
         found = self._call(f"payments/{payment}")
         check(found["order_id"] == provider_order, UNVERIFIED)
+        check(self._captured(found), "The payment is not complete yet.")
+        return payment
+
+    def paid(self, provider_order: str) -> str | None:
+        """Look for money that Razorpay holds for an order. Failed attempts do not count."""
+        tries = self._call(f"orders/{provider_order}/payments")["items"]
+        tries.sort(key=lambda p: p["status"] != "captured")
+        return next((p["id"] for p in tries if self._captured(p)), None)
+
+    def _captured(self, found: dict) -> bool:
+        payment = found["id"]
         if found["status"] == "authorized":
             money = {"amount": found["amount"], "currency": found["currency"]}
             try:
                 found = self._call(f"payments/{payment}/capture", money)
             except OmsError:  # Automatic capture may have finished first.
                 found = self._call(f"payments/{payment}")
-        check(found["status"] == "captured", "The payment is not complete yet.")
-        return payment
+        return found["status"] == "captured"
 
     def event(self, body: bytes, signature: str) -> tuple[str, str] | None:
         """Read a webhook. Return the payment ID and its reference when money was captured."""

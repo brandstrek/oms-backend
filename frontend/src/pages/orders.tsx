@@ -25,13 +25,16 @@ function SavedFilters({ views }: { views: Row[] }) {
 }
 
 /** Orders with selection and bulk steps. */
+/** A new order moves on from the list itself. */
+const listColumns = orderColumns.map((c) => (c.key !== "next" ? c : { ...c, cell: (o: Row) => (o.fulfilment[0] === "verify"
+  ? <span onClick={(e) => e.stopPropagation()}><ActionButton name="verify" look="primary" hidden={{ order_id: o.id }} /></span> : c.cell(o)) }));
 function OrderList({ d, name }: { d: Row; name: string }) {
   const open = useOpenOrder();
   const [chosen, setChosen] = useState(new Set<string>());
   const [step, setStep] = useState("verify");
   const [asking, setAsking] = useState(false);
   const { run, busy } = useAction("bulk", () => setChosen(new Set()));
-  const steps: [string, string][] = [["verify", "Verify"], ...(d.connected ? [["book", "Book recommended courier"] as [string, string]] : []), ["dispatch", "Hand to courier"]];
+  const steps: [string, string][] = [["verify", "Move to shipping"], ...(d.connected ? [["book", "Book recommended courier"] as [string, string]] : []), ["dispatch", "Hand to courier"]];
   const shown = d.page.rows.map((o: Row) => o.id).join();
   useEffect(() => setChosen((old) => { const kept = [...old].filter((id) => shown.includes(id)); return kept.length === old.size ? old : new Set(kept); }), [shown]);
   const ids = [...chosen].join(",");
@@ -39,11 +42,13 @@ function OrderList({ d, name }: { d: Row; name: string }) {
     <select aria-label="Bulk step" value={step} onChange={(e) => setStep(e.target.value)} className={cx(input, "h-8 w-auto")}>{steps.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
     <Button look="primary" busy={busy} onClick={() => setAsking(true)}>Apply</Button><FileLink href={`/document/labels/${ids}/`}><Printer />Labels</FileLink><Button look="ghost" onClick={() => setChosen(new Set())}><X />Clear</Button></div>}
     {asking && <Modal title={steps.find(([k]) => k === step)![1]} onClose={() => setAsking(false)}><p>Apply this step to {plural(chosen.size, "order")}? One failure cancels the whole batch.</p><div className="mt-6 flex justify-end gap-2"><Button size="md" onClick={() => setAsking(false)}>Go back</Button><Button size="md" look="primary" onClick={() => { setAsking(false); void run({ ids, operation: step, revision: d.revision }); }}>Apply to {chosen.size}</Button></div></Modal>}
-    <Table name={name} label="Orders" columns={orderColumns} rows={d.page.rows} paged={d.page} id={(o) => o.id} onOpen={open} openLabel={(o) => o.reference} filters={<Filters d={d} />} selected={chosen} onSelect={setChosen} empty={["No orders match this view", "Change or clear the filters."]} /></>;
+    <Table name={name} label="Orders" columns={listColumns} rows={d.page.rows} paged={d.page} id={(o) => o.id} onOpen={open} openLabel={(o) => o.reference} filters={<Filters d={d} />} selected={chosen} onSelect={setChosen} empty={["No orders match this view", "Change or clear the filters."]} /></>;
 }
 export function Orders() {
-  const { forms } = useSession();
-  return <Page name="orders" title="Orders" sub={(d) => plural(d.page.total, "order")} tools={(d) => <><SavedFilters views={d.views} />{forms.new_order && <ButtonLink look="primary" size="md" to="/new-order"><Plus />New order</ButtonLink>}</>}>{(d) => <OrderList d={d} name="orders" />}</Page>;
+  const { forms } = useSession(), { change } = useQuery();
+  return <Page name="orders" title="Orders" sub={(d) => plural(d.page.total, "order")} tools={(d) => <><SavedFilters views={d.views} />{forms.new_order && <ButtonLink look="primary" size="md" to="/new-order"><Plus />New order</ButtonLink>}</>}>{(d) => <>
+    <Tabs label="Payment" value={d.view} onChange={(k) => change({ view: k })} options={[["", "Orders"], ["unpaid", <>Not paid <Badge>{count(d.unpaid)}</Badge></>]]} />
+    <OrderList d={d} name="orders" /></>}</Page>;
 }
 export const Shipping = () => <Page name="shipping" title="Shipping" sub="Orders from packing to delivery" tools={(d) => d.connected && <ActionButton size="md" name="sync_tracking" />}>{(d) => <OrderList d={d} name="shipping" />}</Page>;
 

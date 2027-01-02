@@ -169,7 +169,7 @@ def test_order_lifecycle(visit, order):
     staff = visit("Fulfilment")
     staff.goto("/app/orders")
     staff.get_by_role("button", name=order.reference).first.click()
-    panel(staff).get_by_role("button", name="Confirm shipment").click()
+    panel(staff).get_by_role("button", name="Move to shipping").click()
     expect(panel(staff)).to_contain_text("Next: Pack and book")
     staff.goto("/app/packing")
     code = staff.get_by_label("Barcode")
@@ -244,7 +244,7 @@ def test_overview_charts_show_exact_values(visit, busy):
 def test_offline_blocks_writes_then_retry_runs_once(visit, order):
     p = visit("Operations", "mobile")
     p.goto(f"/app/orders?order={order.id}")
-    verify = panel(p).get_by_role("button", name="Confirm shipment")
+    verify = panel(p).get_by_role("button", name="Move to shipping")
     expect(verify).to_be_visible()
     p.context.set_offline(True)
     verify.click()
@@ -253,7 +253,7 @@ def test_offline_blocks_writes_then_retry_runs_once(visit, order):
     verify.click()
     expect(panel(p)).to_contain_text("Next: Pack and book")
     with use_brand("gogully"):
-        assert Activity.objects.filter(operation="Confirm shipment").count() == 1
+        assert Activity.objects.filter(operation="Move to shipping").count() == 1
 
 
 def test_mobile_menu_and_bulk_selection(visit, order):
@@ -366,8 +366,23 @@ def test_unpaid_website_order_does_not_look_paid(visit, transactional_db):
         waiting = reserve(partial=False)
     p = visit("Owner")
     p.goto("/app/orders")
+    expect(p.locator("#content")).to_contain_text("No orders match this view")
+    p.get_by_role("button", name="Not paid").click()
     row = p.get_by_role("row").filter(has_text=waiting.reference)
     expect(row).to_contain_text("Not paid")
     expect(row).not_to_contain_text("In full")
     row.get_by_role("button", name=waiting.reference).first.click()
     expect(panel(p)).to_contain_text("Not paid yet")
+
+
+def test_paid_order_moves_to_shipping_from_the_list(visit, order):
+    p = visit("Fulfilment")
+    p.goto("/app/orders")
+    p.get_by_role("button", name=order.reference).first.click()
+    expect(panel(p)).to_contain_text("Payment verified. ₹100 received. The courier collects ₹890.")
+    p.goto("/app/orders")
+    row = p.get_by_role("row").filter(has_text=order.reference)
+    row.get_by_role("button", name="Move to shipping").click()
+    expect(row.get_by_role("button", name="Move to shipping")).to_have_count(0)
+    p.goto("/app/shipping")
+    expect(p.get_by_role("row").filter(has_text=order.reference)).to_contain_text("Packing")

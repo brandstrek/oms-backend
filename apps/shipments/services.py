@@ -159,7 +159,7 @@ def _ready_to_book(order_id: str) -> tuple[Order, CourierPolicy]:
     order = workflow.lock(order_id)
     check(
         order.fulfilment == F.PACKING,
-        "Verify the order first or check the existing booking.",
+        "Move the order to shipping first, or check the existing booking.",
     )
     p = policy()
     session = PackSession.objects.filter(order=order).first()
