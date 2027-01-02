@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from contextlib import contextmanager
 from datetime import date, datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
@@ -44,6 +45,32 @@ def _day(value) -> date | None:
 
 def _moment(value) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
+
+
+def _remembered(name: str):
+    """The cache only saves a call. Work goes on when its server is down."""
+    try:
+        return cache.get(name)
+    except Exception:
+        log.exception("The cache did not answer. Check REDIS_URL.")
+        return None
+
+
+def _remember(name: str, value) -> None:
+    try:
+        cache.set(name, value, 3600)
+    except Exception:
+        log.exception("The cache did not answer. Check REDIS_URL.")
+
+
+@contextmanager
+def _reading(what: str):
+    """Explain an answer of an unknown shape, and log where it broke."""
+    try:
+        yield
+    except (KeyError, TypeError, ValueError, AttributeError):
+        log.exception("NimbusPost sent an unknown answer to %s", what)
+        raise OmsError(f"NimbusPost sent an unknown answer about {what}.") from None
 
 
 def _refusal(status: int, detail: str) -> str:
@@ -90,16 +117,18 @@ class NimbusPost:
     def _pickup_place(self) -> tuple[str, str]:
         """ID and PIN code of the pickup warehouse: the chosen one, or the primary one."""
         name = f"nimbus-warehouse:{require_brand()}:{self._warehouse}"
-        found = cache.get(name)
+        found = _remembered(name)
         if found is None:
-            for w in self._call("warehouses?limit=100"):
-                if self._warehouse in {"", w["warehouse_id"], w.get("warehouse_code")}:
-                    check(w.get("status", "active") == "active",
-                          "The NimbusPost pickup warehouse is not active.")  # fmt: skip
-                    found = (w["warehouse_id"], str(w["address"]["pincode"]))
-                    break
+            warehouses = self._call("warehouses?limit=100")
+            with _reading("warehouses"):
+                for w in warehouses:
+                    if self._warehouse in {"", w["warehouse_id"], w.get("warehouse_code")}:
+                        check(w.get("status", "active") == "active",
+                              "The NimbusPost pickup warehouse is not active.")  # fmt: skip
+                        found = (w["warehouse_id"], str(w["address"]["pincode"]))
+                        break
             check(found, "NimbusPost has no such pickup warehouse. Check NIMBUS_WAREHOUSE.")
-            cache.set(name, found, 3600)
+            _remember(name, found)
         return found
 
     def describe(self) -> str:
@@ -117,11 +146,15 @@ class NimbusPost:
                           "width": parcel.width, "height": parcel.height}],
         })  # fmt: skip
         best: dict[str, Rate] = {}
-        for c in found.get("available", []):
-            name = (c.get("courierDisplayName") or c["courierName"])[:60]
-            rate = Rate(name, c["result"]["totalPaise"], c.get("tatDays"), c["courierId"])
-            if name not in best or rate.fee < best[name].fee:
-                best[name] = rate
+        with _reading("courier prices"):
+            for c in found.get("available") or []:
+                fee = (c.get("result") or {}).get("totalPaise")
+                if fee is None:  # A courier without a price cannot be compared or booked.
+                    continue
+                name = (c.get("courierDisplayName") or c["courierName"])[:60]
+                rate = Rate(name, fee, c.get("tatDays"), c["courierId"])
+                if name not in best or rate.fee < best[name].fee:
+                    best[name] = rate
         return list(best.values())
 
     def find(self, reference: str) -> Booking | None:

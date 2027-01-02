@@ -297,3 +297,49 @@ def test_parcel_lost_on_the_way_back(gogully, courier):
     assert fresh(o).returns == "refund_due" and not problems().exists()
     with pytest.raises(OmsError, match="did not report"):
         shipments.close_lost(OWNER, order_id=o.id, note="Again")
+
+
+def rates_on_page(client, o):
+    answer = client.get(f"{ROOT}orders/{o.id}")
+    assert answer.status_code == 200
+    return answer.json()["rates"]
+
+
+def test_order_opens_when_the_cache_is_down(gogully, server, monkeypatch, sign_in):
+    class Down:
+        def get(self, *args):
+            raise ConnectionError("Redis is down")
+
+        set = get
+
+    monkeypatch.setattr(nimbuspost, "cache", Down())
+    found = rates_on_page(sign_in("Owner"), packed())
+    assert [r["fee"] for r in found["choices"]] == [7000, 9000]
+
+
+@pytest.mark.parametrize(
+    ("path", "data"),
+    [("warehouses", {"rows": []}), ("warehouses", [{"warehouse_id": "WH-1", "address": None}]),
+     ("serviceability", []), ("serviceability", {"available": [{"result": {"totalPaise": 1}}]})],
+)  # fmt: skip
+def test_order_opens_after_an_unknown_answer(gogully, server, monkeypatch, sign_in, path, data):
+    usual = server.answer
+    monkeypatch.setattr(server, "answer", lambda p, b: data if p == path else usual(p, b))
+    found = rates_on_page(sign_in("Owner"), packed())
+    assert found["choices"] == [] and "unknown answer" in found["reason"]
+
+
+def test_courier_without_a_price_is_left_out(gogully, server, monkeypatch, sign_in):
+    usual = server.answer
+    rows = [
+        {"courierId": "c0", "courierName": "DTDC"},
+        {"courierId": "c3", "courierName": "DTDC Air", "result": {"totalPaise": None}},
+    ]
+
+    def answer(path, body):
+        data = usual(path, body)
+        return {"available": rows + data["available"]} if path == "serviceability" else data
+
+    monkeypatch.setattr(server, "answer", answer)
+    found = rates_on_page(sign_in("Owner"), packed())
+    assert [r["fee"] for r in found["choices"]] == [7000, 9000]
