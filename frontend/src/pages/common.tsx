@@ -34,13 +34,15 @@ export function useNew() {
 const Two = ({ top, low, strong }: { top: ReactNode; low: ReactNode; strong?: boolean }) =>
   <span className="block leading-tight"><span className={strong ? "block font-medium" : "block"}>{top}</span><span className="text-xs text-ink-soft">{low}</span></span>;
 const customer: Column = { key: "customer", label: "Customer", cell: (o) => <Person lead={<Avatar name={o.customer.name} />} name={o.customer.name} detail={o.customer.city} /> };
+/** `due` is the amount to pay before delivery. It is received only after the payment is confirmed. */
+export const unpaid = (o: Row) => ["pending", "failed"].includes(o.payment[0]);
 export const orderColumns: Column[] = [
   { key: "order", label: "Order", cell: (o) => <Two strong top={o.reference} low={time(o.created_at)} /> },
   { key: "product", label: "Product", cell: (o) => { const x = o.lines[0]; return <Person lead={<Photo src={x.product.image} />} name={x.title} detail={o.lines.length > 1 && `+${o.lines.length - 1} more`} />; } },
   customer,
   { key: "quantity", label: "Qty", num: true, cell: (o) => o.lines.reduce((n: number, x: Row) => n + x.quantity, 0) },
   { key: "total", label: "Total", num: true, cell: (o) => <Two top={money(o.total)} low={o.purpose[0] !== "sale" ? o.purpose[1] : o.cod ? "COD" : "Prepaid"} /> },
-  { key: "paid", label: "Paid", num: true, cell: (o) => <Two top={money(o.due)} low={!o.total ? "Free" : !o.cod ? "In full" : o.settlement[0] === "settled" ? "COD settled" : `COD balance ${money(o.balance)}`} /> },
+  { key: "paid", label: "Paid", num: true, cell: (o) => <Two top={money(unpaid(o) ? 0 : o.due)} low={unpaid(o) ? "Not paid" : !o.total ? "Free" : !o.cod ? "In full" : o.settlement[0] === "settled" ? "COD settled" : `COD balance ${money(o.balance)}`} /> },
   { key: "status", label: "Status", cell: (o) => <span className="inline-flex gap-1"><State of={o.fulfilment} />{o.returns[0] !== "none" && <State of={o.returns} />}</span> },
   { key: "next", label: "Next action", cell: (o) => <span className="font-medium text-accent-ink">{o.next_step}</span> },
   { key: "courier", label: "Courier and AWB", cell: (o) => (o.shipment ? <Two top={o.shipment.courier} low={o.shipment.awb} /> : <span className="text-ink-faint">Not booked</span>) },

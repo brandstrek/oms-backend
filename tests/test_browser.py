@@ -20,7 +20,7 @@ from apps.returns import services as returns
 from apps.shipments import services as shipments
 from core.tenancy import use_brand
 
-from .conftest import OWNER, PASSWORD, place, product, stock
+from .conftest import OWNER, PASSWORD, place, product, reserve, stock
 from .test_orders import to_booked, to_delivered, to_shipped
 
 pytestmark = [
@@ -358,3 +358,16 @@ def test_staff_password_and_two_factor(visit, order):
     p.get_by_label("New password again").fill("another-Good-pass9")
     p.get_by_role("button", name="Change password").click()
     expect(p.locator("#content h1")).to_be_visible()
+
+
+def test_unpaid_website_order_does_not_look_paid(visit, transactional_db):
+    with use_brand("gogully"):
+        product("bag", stock=5)
+        waiting = reserve(partial=False)
+    p = visit("Owner")
+    p.goto("/app/orders")
+    row = p.get_by_role("row").filter(has_text=waiting.reference)
+    expect(row).to_contain_text("Not paid")
+    expect(row).not_to_contain_text("In full")
+    row.get_by_role("button", name=waiting.reference).first.click()
+    expect(panel(p)).to_contain_text("Not paid yet")
