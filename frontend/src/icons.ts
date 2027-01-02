@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Bell, Building2, Calculator, CalendarDays, ChartLine, ChartPie, ClipboardCheck, ClipboardList,
-  Contact, CreditCard, Download, FileSpreadsheet, History, House, Landmark, Link2, List, type LucideIcon, MessageCircle, Package,
+  Contact, CreditCard, Download, FileSpreadsheet, Globe, History, House, Landmark, Link2, List, type LucideIcon, MessageCircle, Package,
   Receipt, Route, ScanBarcode, Settings, ShieldAlert, ShieldCheck, ShoppingBag, ShoppingCart, Smartphone, Star,
   Ticket, Timer, TriangleAlert, Truck, Undo2, Users, Wallet, Warehouse,
 } from "lucide-react";
@@ -17,5 +17,5 @@ export const pageIcons: Record<string, LucideIcon> = {
   download: Download, users: Users, list: List, link: Link2, "shield-check": ShieldCheck, smartphone: Smartphone,
 };
 export const groupIcons: Record<string, LucideIcon> = {
-  Orders: ShoppingBag, Inventory: Package, Customers: Contact, Finance: Wallet, Reports: ChartLine, Settings,
+  Website: Globe, Orders: ShoppingBag, Shipping: Truck, Warehouse, Customers: Contact, Finance: Wallet, Reports: ChartLine, Settings,
 };

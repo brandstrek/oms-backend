@@ -260,7 +260,7 @@ def test_mobile_menu_and_bulk_selection(visit, order):
     p = visit("Operations", "mobile")
     p.get_by_role("button", name="More").click()
     menu = p.get_by_role("dialog", name="All pages")
-    menu.get_by_role("button", name="Orders", exact=True).click()
+    menu.get_by_role("button", name="Shipping", exact=True).click()
     menu.get_by_role("link", name="Shipping", exact=True).click()
     expect(p.locator("h1")).to_have_text("Shipping")
     p.goto("/app/orders")

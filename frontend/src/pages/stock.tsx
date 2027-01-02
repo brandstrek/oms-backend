@@ -26,7 +26,7 @@ function Editor({ d }: { d: Row }) {
   const p = d.product as Row | null;
   const { change } = useQuery();
   const hidden = { revision: p?.revision ?? 0, previous_stock: p?.stock.available ?? 0, ...(p && { slug: p.slug }) };
-  return <><Head title={p?.title ?? "New product"} crumbs={[{ title: "Inventory" }, { title: "Products", to: "/products" }]}>{p && <FileLink size="md" href={`/document/barcode/${p.slug}/`}><Printer />Barcode</FileLink>}</Head>
+  return <><Head title={p?.title ?? "New product"} crumbs={[{ title: "Website" }, { title: "Products", to: "/products" }]}>{p && <FileLink size="md" href={`/document/barcode/${p.slug}/`}><Printer />Barcode</FileLink>}</Head>
     <div className="panel max-w-4xl p-5 sm:p-6"><ActionForm key={`${p?.slug}-${p?.revision}`} name="product" hidden={hidden} defaults={d.initial} onDone={() => { if (!p) change({ new: "" }); }}>{(set) => <Upload add={(url) => set("images", (old) => `${old.trim()}\n${url}`.trim())} />}</ActionForm></div></>;
 }
 export function Products() {
